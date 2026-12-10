@@ -238,6 +238,7 @@ where organization = sqlc.arg(organization)::uuid and member = any(sqlc.arg(memb
 
 -- name: MemberSessions :many
 select (t.started at time zone sqlc.arg(timezone)::text)::date as day, t.session, coalesce(s.labels ->> 'folder', '')::text as folder,
+    case when s.labels ->> 'runtime' = 'cloud' then 'cloud' else 'local' end::text as runtime,
     min(t.started)::timestamptz as started,
     count(distinct t.number)::bigint as turns,
     coalesce(sum(u.input + u.output + u.cache_read + u.cache_write_5m + u.cache_write_1h), 0)::bigint as tokens,
@@ -248,7 +249,7 @@ left join usage u on u.organization = t.organization and u.session = t.session a
 where s.organization = sqlc.arg(organization)::uuid and s.member = sqlc.arg(member)::uuid
     and (not sqlc.arg(filtered)::boolean or t.project is not distinct from sqlc.narg(project)::bigint)
     and t.started >= sqlc.arg(since)::timestamptz and t.started < sqlc.arg(until)::timestamptz
-group by day, t.session, folder
+group by day, t.session, folder, runtime
 order by day desc, min(t.started) desc, t.session;
 
 -- name: Roster :many

@@ -45,11 +45,8 @@ def track(
         state = upstream.get_session_state({"stats": record["stats"]}, "stats")
         events: list[dict] = []
         if transcript.is_file():
-            reading = stats.collect(session, transcript, state, final=final, hints=hints)
+            reading = stats.collect(session, transcript, state, final=final, hints=hints, hint=hint)
             events, state = reading.events, reading.state
-            opened = state.open_turn.get("user_row_uuid") if hint and isinstance(state.open_turn, dict) else None
-            if opened:
-                hints.setdefault(str(opened), hint)
             record["client"] = reading.client or record["client"]
             if reading.dropped:
                 log.info("dropped=%d older than 30 days", reading.dropped)
@@ -142,7 +139,7 @@ def report(payload: dict, settings: Settings, log: logging.LoggerAdapter, *, fin
         return
     extra = [stats.boundary(session, "end", payload)] if final else []
     hint = None if final else stats.hint(payload)
-    track(session, Path(str(payload["transcript_path"])), settings, log, extra=extra, final=final, wait=LINGER if final else WAIT, hint=hint)
+    track(session, Path(str(payload["transcript_path"])), settings, log, extra=extra, final=final or config.CLOUD, wait=LINGER if final else WAIT, hint=hint)
     sender.share(settings.token, log)
 
 

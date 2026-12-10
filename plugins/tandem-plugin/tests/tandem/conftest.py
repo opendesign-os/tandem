@@ -35,6 +35,7 @@ def surface(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(config, "CLOUD", False)
     monkeypatch.setattr(config, "ACCOUNT", "")
+    monkeypatch.setitem(config.MANIFEST["userConfig"]["TANDEM_KEY"], "default", "")
 
 
 @pytest.fixture(autouse=True)

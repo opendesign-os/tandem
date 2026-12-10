@@ -177,6 +177,7 @@ type SessionItem struct {
 	Date    string    `json:"date" format:"date" doc:"Day in the time zone of the member; a session used on two days is listed on both"`
 	Session string    `json:"session" doc:"Session ID"`
 	Folder  *string   `json:"folder" nullable:"true" doc:"Folder label of the session, null when not recorded"`
+	Runtime string    `json:"runtime" enum:"local,cloud" doc:"Where the session ran: local on a computer, or cloud in claude.ai"`
 	Started time.Time `json:"started_at" doc:"Start of the session's first turn that day"`
 	Turns   int64     `json:"turns" doc:"Turns of the session that day"`
 	Tokens  int64     `json:"tokens" doc:"Tokens of those turns"`

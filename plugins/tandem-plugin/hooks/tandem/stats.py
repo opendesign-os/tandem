@@ -192,12 +192,15 @@ def turn(session: str, number: int, value: upstream.Turn, subagents: dict[str, d
     return {key: item for key, item in event.items() if item is not None}
 
 
-def collect(session: str, transcript: Path, state: upstream.SessionState, *, final: bool, hints: dict | None = None) -> Reading:
+def collect(session: str, transcript: Path, state: upstream.SessionState, *, final: bool, hints: dict | None = None, hint: list | None = None) -> Reading:
     subagents = upstream.get_subagent_transcripts_by_tool_use_id(transcript)
     workflows = upstream.WorkflowAgentTranscriptsByRunId(transcript)
     turns, state = upstream.get_new_turns_from_transcript(transcript, state, subagents, flush_deferred_agent_turns=final, session_id=session)
     ready = upstream.get_turns_to_emit(turns, state, flush_deferred_agent_turns=final)
     state.turn_count += len(ready)
+    ended = ready[-1].user_msg.get("uuid") if final and ready else state.open_turn.get("user_row_uuid") if isinstance(state.open_turn, dict) else None
+    if hint and ended and hints is not None:
+        hints.setdefault(str(ended), hint)
     cutoff = datetime.now(UTC) - WINDOW
     events: list[dict] = []
     for value in ready:

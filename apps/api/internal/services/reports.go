@@ -305,7 +305,7 @@ func (s *Services) sessions(ctx context.Context, viewer domain.Viewer, member sc
 		total := totals[date]
 		total.Date, total.Sessions, total.Turns = date, total.Sessions+1, total.Turns+row.Turns
 		totals[date] = total
-		items = append(items, models.SessionItem{Date: date, Session: row.Session, Folder: optional(row.Folder), Started: row.Started, Turns: row.Turns, Tokens: row.Tokens, Cost: row.Cost})
+		items = append(items, models.SessionItem{Date: date, Session: row.Session, Folder: optional(row.Folder), Runtime: row.Runtime, Started: row.Started, Turns: row.Turns, Tokens: row.Tokens, Cost: row.Cost})
 	}
 	page := models.SessionPage{Page: sessionCatalog.apply(items, in, w), Days: []models.SessionDay{}}
 	for _, item := range page.Items {

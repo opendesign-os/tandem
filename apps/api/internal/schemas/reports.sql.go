@@ -495,6 +495,7 @@ func (q *Queries) Lengths(ctx context.Context, arg LengthsParams) ([]int64, erro
 
 const memberSessions = `-- name: MemberSessions :many
 select (t.started at time zone $1::text)::date as day, t.session, coalesce(s.labels ->> 'folder', '')::text as folder,
+    case when s.labels ->> 'runtime' = 'cloud' then 'cloud' else 'local' end::text as runtime,
     min(t.started)::timestamptz as started,
     count(distinct t.number)::bigint as turns,
     coalesce(sum(u.input + u.output + u.cache_read + u.cache_write_5m + u.cache_write_1h), 0)::bigint as tokens,
@@ -505,7 +506,7 @@ left join usage u on u.organization = t.organization and u.session = t.session a
 where s.organization = $2::uuid and s.member = $3::uuid
     and (not $4::boolean or t.project is not distinct from $5::bigint)
     and t.started >= $6::timestamptz and t.started < $7::timestamptz
-group by day, t.session, folder
+group by day, t.session, folder, runtime
 order by day desc, min(t.started) desc, t.session
 `
 
@@ -523,6 +524,7 @@ type MemberSessionsRow struct {
 	Day     time.Time `db:"day"`
 	Session string    `db:"session"`
 	Folder  string    `db:"folder"`
+	Runtime string    `db:"runtime"`
 	Started time.Time `db:"started"`
 	Turns   int64     `db:"turns"`
 	Tokens  int64     `db:"tokens"`
@@ -550,6 +552,7 @@ func (q *Queries) MemberSessions(ctx context.Context, arg MemberSessionsParams) 
 			&i.Day,
 			&i.Session,
 			&i.Folder,
+			&i.Runtime,
 			&i.Started,
 			&i.Turns,
 			&i.Tokens,

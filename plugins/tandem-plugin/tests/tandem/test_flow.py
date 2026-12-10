@@ -298,3 +298,24 @@ def test_stop_keeps_the_effort_for_the_turn_it_ended(flow, gateway, uploads, tmp
     flow.report({"session_id": "session-c", "transcript_path": str(path)}, SETTINGS, log, final=True)
     assert [(event["turn"], event["effort"], event["model"]) for event in gateway.sent if event["type"] == "turn"] == [(1, "max", "claude-opus-5-5"), (2, "low", "claude-opus-5-5")]
     assert progress.read("session-c")["hints"] == {}
+
+
+def test_in_the_cloud_each_stop_sends_the_turn_it_ended(flow, gateway, uploads, tmp_path, log, monkeypatch):
+    path = tmp_path / "session-d.jsonl"
+    monkeypatch.setattr(config, "CLOUD", True)
+
+    def stop(number: int, level: str) -> None:
+        rows = [
+            {"type": "user", "uuid": f"user-{number}", "sessionId": "session-d", "timestamp": f"2026-11-30T09:0{number}:00.000Z", "message": {"role": "user", "content": f"Task {number}."}},
+            {"type": "assistant", "uuid": f"assistant-{number}", "sessionId": "session-d", "timestamp": f"2026-11-30T09:0{number}:01.000Z", "message": {"id": f"message-{number}", "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "text", "text": "Done."}], "usage": {"input_tokens": 1, "output_tokens": 1}}},
+        ]
+        with path.open("a", encoding="utf-8") as handle:
+            handle.writelines(json.dumps(row) + "\n" for row in rows)
+        flow.report({"session_id": "session-d", "transcript_path": str(path), "model": "claude-opus-5-5", "effort": {"level": level}}, SETTINGS, log, final=False)
+
+    stop(1, "max")
+    assert [(event["turn"], event["effort"]) for event in gateway.sent if event["type"] == "turn"] == [(1, "max")]
+    stop(2, "low")
+    assert [(event["turn"], event["effort"]) for event in gateway.sent if event["type"] == "turn"] == [(1, "max"), (2, "low")]
+    assert not [event for event in gateway.sent if event["type"] == "session"]
+    assert progress.read("session-d")["hints"] == {}

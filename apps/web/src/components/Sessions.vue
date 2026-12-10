@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { GetMyReportParams, ListOrgMemberSessionsParams, SessionItem } from '@tandem/models/api'
-import { Folder, Trash2 } from '@lucide/vue'
+import { Cloud, Folder, Trash2 } from '@lucide/vue'
 import { midnight } from '@tandem/common'
 import { Confirm, Panel } from '@tandem/components'
 import { useAccess, useCollection, useFormats, usePlaceholder } from '@tandem/composables'
@@ -86,14 +86,15 @@ function erase() {
             @keydown.enter.self="show(item.session)"
           >
             <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary" aria-hidden="true">
-              <Folder class="size-4" />
+              <Cloud v-if="item.runtime === 'cloud'" class="size-4" />
+              <Folder v-else class="size-4" />
             </span>
             <div class="min-w-0 flex-1">
               <p class="truncate font-medium">
-                {{ item.folder ?? t('report.unfiled') }}
+                {{ item.folder ?? (item.runtime === 'cloud' ? t('runtime.cloud') : t('report.unfiled')) }}
               </p>
               <p class="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                {{ d(new Date(item.started_at), 'clock') }}
+                {{ d(new Date(item.started_at), 'clock') }}<template v-if="item.runtime === 'cloud' && item.folder"> · {{ t('runtime.cloud') }}</template>
               </p>
             </div>
             <div class="shrink-0 text-right">

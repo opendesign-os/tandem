@@ -5520,6 +5520,14 @@
               "null"
             ]
           },
+          "runtime": {
+            "description": "Where the session ran: local on a computer, or cloud in claude.ai",
+            "enum": [
+              "local",
+              "cloud"
+            ],
+            "type": "string"
+          },
           "session": {
             "description": "Session ID",
             "type": "string"
@@ -5544,6 +5552,7 @@
           "date",
           "session",
           "folder",
+          "runtime",
           "started_at",
           "turns",
           "tokens",
