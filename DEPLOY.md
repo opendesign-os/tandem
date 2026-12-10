@@ -223,12 +223,12 @@
 
     claude.ai 上的 Claude Code 云端会话、Cowork 和聊天不读托管设置，另外这样下发（说明见[端侧层.md](docs/layers/端侧层.md#claudeai-上的插件)）：
 
-    1. 以组织管理员进入组织 → 管理后台 → API key → 新建组织级 key，角色选“claude.ai 上报”（`cloud`），有效期最长 365 天 → 复制 key（只显示一次）。
+    1. 以组织管理员进入组织 → 管理后台 → API key → 新建组织级 key，角色只选“claude.ai 上报”（`cloud`），有效期留空（不过期）→ 复制 key（只显示一次）。
     2. 在公司私有插件仓库 MSPbotsAI-plugins-official 里，把 `plugins/tandem-plugin/.claude-plugin/plugin.json` 的 `TANDEM_KEY` 默认值填成这把 key，提高插件版本号后合并到 `main`。仓库要保持私有，key 不能放进公开的 Tandem 仓库。
     3. claude.ai → Organization settings → Plugins & skills：同步这个私有仓库，启用 `tandem-plugin`，设为 Required。
     4. Claude Code 云端会话：员工的云端环境 → 网络设置把 `tandem.mspbots.ai` 加进允许列表；不要给它加 network secret，代理会用 secret 换掉插件带的 key。Cowork 和聊天走组织的出站允许列表，`*.mspbots.ai` 已在里面。
     5. 员工在电脑上 Desktop 的 Code 标签页登录过插件就自动关联了 claude.ai 账号；只用 claude.ai 的员工在聊天里运行一次 `/tandem-login`。
-    6. key 到期前重复第 1、2 步换新的，插件同步到 claude.ai 后再在管理后台吊销旧 key。
+    6. 换 key 时（有人员变动或怀疑泄露）重复第 1、2 步，插件同步到 claude.ai 后再在管理后台吊销旧 key。
 
 26. OIDC 登录（开放成员直接登录时才需要）：身份提供方登记 Web 应用，回调地址 `https://tandem.mspbots.ai/api/auth/callback`，scope `openid email profile`；应用 → Environment 加 `OIDC_ISSUER`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET`（身份提供方提供）→ Save → General → Deploy。
 

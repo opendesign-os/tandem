@@ -1000,6 +1000,7 @@ export const enUS: Messages = {
     days: 'Valid for (days)',
     range: '1 to 365 days',
     optional: 'Optional; leave empty for a key that doesn’t expire',
+    lasting: '1 to 365 days; with claude.ai reporting alone, leave empty for a key that doesn’t expire',
     narrow: {
       user: 'Pick from permissions you have that keys can carry; the key acts as you, with your permissions at the time and the key’s combined',
       organization: 'The key carries the permissions of these roles that keys can carry on the organization, no more than you have on it',

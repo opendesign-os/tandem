@@ -998,6 +998,7 @@ export const zhCN = {
     days: '有效期（天）',
     range: '1 到 365 天',
     optional: '可以不填，不填就不过期',
+    lasting: '1 到 365 天；只带 claude.ai 上报时可以不填，不填就不过期',
     narrow: {
       user: '只能从你有的、能授给 key 的权限里选；key 代表你，取你当时的权限和 key 的权限的交集',
       organization: 'key 带这些角色里能授在组织上、能授给 key 的权限，不超过你在组织上的权限',

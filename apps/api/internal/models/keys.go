@@ -26,7 +26,7 @@ type Issuer struct {
 
 type KeyInput struct {
 	Name    string     `json:"name" minLength:"1" maxLength:"100" doc:"Name"`
-	Expires *time.Time `json:"expires_at,omitempty" doc:"Expiry time, at most 365 days ahead; when omitted system keys do not expire and organization and user keys expire after 365 days"`
+	Expires *time.Time `json:"expires_at,omitempty" doc:"Expiry time, at most 365 days ahead; when omitted, system keys and keys carrying only lasting permissions, such as tandem.events.write, do not expire, and other organization and user keys expire after 365 days"`
 }
 
 type SystemKeyInput struct {

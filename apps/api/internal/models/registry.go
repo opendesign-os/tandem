@@ -13,6 +13,7 @@ type Permission struct {
 	Scopes     []string `json:"scopes" doc:"Scope types it can be bound on: organization, unit, project, self, reports, or system for the system area"`
 	Principals []string `json:"principals" doc:"Principals it can be bound to: user, group and key"`
 	Issuer     *string  `json:"issuer" nullable:"true" doc:"Keys carry the permission only when a system key holding this permission issues them; null when no such condition applies"`
+	Lasting    bool     `json:"lasting" doc:"A key carrying only lasting permissions may have no expiry"`
 }
 
 type Preset struct {

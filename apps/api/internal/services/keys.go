@@ -250,7 +250,7 @@ func (s *Services) issue(ctx context.Context, order issue) (models.IssuedKey, er
 	if err != nil {
 		return models.IssuedKey{}, err
 	}
-	expires, err := order.level.Expiry(order.input.Expires, s.now())
+	expires, err := order.level.Expiry(order.input.Expires, s.now(), domain.Catalog.Lasts(permissions))
 	if err != nil {
 		return models.IssuedKey{}, err
 	}

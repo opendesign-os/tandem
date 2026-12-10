@@ -18,6 +18,7 @@ type Registry struct {
 	Issuers       map[string]string
 	Own           []string
 	Impersonation []string
+	Lasting       []string
 }
 
 type Roles map[string][]string
@@ -82,6 +83,7 @@ func merge(registries ...Registry) Registry {
 		maps.Copy(all.Issuers, r.Issuers)
 		all.Own = append(all.Own, r.Own...)
 		all.Impersonation = append(all.Impersonation, r.Impersonation...)
+		all.Lasting = append(all.Lasting, r.Lasting...)
 		all.Permissions = append(all.Permissions, r.Permissions...)
 		all.Roles = append(all.Roles, r.Roles...)
 		all.Scopes = append(all.Scopes, r.Scopes...)
@@ -160,6 +162,10 @@ func (p Permission) Bindable(scope, principal string) bool {
 
 func (p Permission) System() bool {
 	return slices.Contains(p.Scopes, ScopeSystem)
+}
+
+func (r Registry) Lasts(permissions []string) bool {
+	return len(permissions) > 0 && !slices.ContainsFunc(permissions, func(name string) bool { return !slices.Contains(r.Lasting, name) })
 }
 
 func (p Permission) Exclusive() bool {

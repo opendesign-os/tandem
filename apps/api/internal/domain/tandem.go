@@ -75,6 +75,7 @@ var tandem = Registry{
 	Issuers:       map[string]string{ConversationsRead: Conversations},
 	Own:           []string{TokensWrite, TokensRevoke, DeletionsWrite, SharesWrite},
 	Impersonation: []string{SessionsDelete},
+	Lasting:       []string{EventsWrite},
 	Roles: []Role{
 		{Slug: RoleMember, Implicit: true, Permissions: []string{ReportsRead, TokensRead, TokensWrite, TokensRevoke, DeletionsRead, DeletionsWrite, SharesWrite, KeysWrite}},
 		{Slug: RoleViewer, Permissions: viewer},

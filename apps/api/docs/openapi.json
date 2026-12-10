@@ -3193,7 +3193,7 @@
         "additionalProperties": false,
         "properties": {
           "expires_at": {
-            "description": "Expiry time, at most 365 days ahead; when omitted system keys do not expire and organization and user keys expire after 365 days",
+            "description": "Expiry time, at most 365 days ahead; when omitted, system keys and keys carrying only lasting permissions, such as tandem.events.write, do not expire, and other organization and user keys expire after 365 days",
             "format": "date-time",
             "type": "string"
           },
@@ -4282,6 +4282,10 @@
               "null"
             ]
           },
+          "lasting": {
+            "description": "A key carrying only lasting permissions may have no expiry",
+            "type": "boolean"
+          },
           "name": {
             "description": "Permission, such as iam.units.write; display name is permission.\u003cname\u003e",
             "type": "string"
@@ -4305,7 +4309,8 @@
           "name",
           "scopes",
           "principals",
-          "issuer"
+          "issuer",
+          "lasting"
         ],
         "type": "object"
       },
@@ -6187,7 +6192,7 @@
         "additionalProperties": false,
         "properties": {
           "expires_at": {
-            "description": "Expiry time, at most 365 days ahead; when omitted system keys do not expire and organization and user keys expire after 365 days",
+            "description": "Expiry time, at most 365 days ahead; when omitted, system keys and keys carrying only lasting permissions, such as tandem.events.write, do not expire, and other organization and user keys expire after 365 days",
             "format": "date-time",
             "type": "string"
           },
@@ -6843,7 +6848,7 @@
         "additionalProperties": false,
         "properties": {
           "expires_at": {
-            "description": "Expiry time, at most 365 days ahead; when omitted system keys do not expire and organization and user keys expire after 365 days",
+            "description": "Expiry time, at most 365 days ahead; when omitted, system keys and keys carrying only lasting permissions, such as tandem.events.write, do not expire, and other organization and user keys expire after 365 days",
             "format": "date-time",
             "type": "string"
           },

@@ -743,7 +743,7 @@ export const organizationKeyInputRolesMin = 1;
 
 
 export const OrganizationKeyInput = zod.object({
-  "expires_at": zod.iso.datetime({"offset":true}).optional().describe('Expiry time, at most 365 days ahead; when omitted system keys do not expire and organization and user keys expire after 365 days'),
+  "expires_at": zod.iso.datetime({"offset":true}).optional().describe('Expiry time, at most 365 days ahead; when omitted, system keys and keys carrying only lasting permissions, such as tandem.events.write, do not expire, and other organization and user keys expire after 365 days'),
   "name": zod.string().min(organizationKeyInputNameMin).max(organizationKeyInputNameMax).describe('Name'),
   "roles": zod.array(zod.string()).min(organizationKeyInputRolesMin).describe('Slugs of predefined or custom roles; the key carries their permissions that can be bound on the organization to a key, within what its creator has')
 })
@@ -1095,6 +1095,7 @@ export type LabelTypeOutput = zod.output<typeof LabelType>;
 
 export const Permission = zod.object({
   "issuer": zod.string().nullable().describe('Keys carry the permission only when a system key holding this permission issues them; null when no such condition applies'),
+  "lasting": zod.boolean().describe('A key carrying only lasting permissions may have no expiry'),
   "name": zod.string().describe('Permission, such as iam.units.write; display name is permission.<name>'),
   "principals": zod.array(zod.string()).describe('Principals it can be bound to: user, group and key'),
   "scopes": zod.array(zod.string()).describe('Scope types it can be bound on: organization, unit, project, self, reports, or system for the system area')
@@ -1145,6 +1146,7 @@ export const Registry = zod.object({
 })).describe('Labels kept on business records'),
   "permissions": zod.array(zod.object({
   "issuer": zod.string().nullable().describe('Keys carry the permission only when a system key holding this permission issues them; null when no such condition applies'),
+  "lasting": zod.boolean().describe('A key carrying only lasting permissions may have no expiry'),
   "name": zod.string().describe('Permission, such as iam.units.write; display name is permission.<name>'),
   "principals": zod.array(zod.string()).describe('Principals it can be bound to: user, group and key'),
   "scopes": zod.array(zod.string()).describe('Scope types it can be bound on: organization, unit, project, self, reports, or system for the system area')
@@ -1404,7 +1406,7 @@ export const userKeyInputPermissionsMin = 1;
 
 
 export const UserKeyInput = zod.object({
-  "expires_at": zod.iso.datetime({"offset":true}).optional().describe('Expiry time, at most 365 days ahead; when omitted system keys do not expire and organization and user keys expire after 365 days'),
+  "expires_at": zod.iso.datetime({"offset":true}).optional().describe('Expiry time, at most 365 days ahead; when omitted, system keys and keys carrying only lasting permissions, such as tandem.events.write, do not expire, and other organization and user keys expire after 365 days'),
   "name": zod.string().min(userKeyInputNameMin).max(userKeyInputNameMax).describe('Name'),
   "permissions": zod.array(zod.string()).min(userKeyInputPermissionsMin).optional().describe('Permissions the key carries, among those the member holds now in some scope and the creator may grant; all of them when omitted')
 })
@@ -2168,7 +2170,7 @@ export const systemKeyInputPermissionsMin = 1;
 
 
 export const SystemKeyInput = zod.object({
-  "expires_at": zod.iso.datetime({"offset":true}).optional().describe('Expiry time, at most 365 days ahead; when omitted system keys do not expire and organization and user keys expire after 365 days'),
+  "expires_at": zod.iso.datetime({"offset":true}).optional().describe('Expiry time, at most 365 days ahead; when omitted, system keys and keys carrying only lasting permissions, such as tandem.events.write, do not expire, and other organization and user keys expire after 365 days'),
   "name": zod.string().min(systemKeyInputNameMin).max(systemKeyInputNameMax).describe('Name'),
   "permissions": zod.array(zod.string()).min(systemKeyInputPermissionsMin).describe('System permissions the key carries')
 })
@@ -2769,7 +2771,7 @@ export const createIamKeyBodyRolesMin = 1;
 
 
 export const CreateIamKeyBody = zod.object({
-  "expires_at": zod.iso.datetime({"offset":true}).optional().describe('Expiry time, at most 365 days ahead; when omitted system keys do not expire and organization and user keys expire after 365 days'),
+  "expires_at": zod.iso.datetime({"offset":true}).optional().describe('Expiry time, at most 365 days ahead; when omitted, system keys and keys carrying only lasting permissions, such as tandem.events.write, do not expire, and other organization and user keys expire after 365 days'),
   "name": zod.string().min(createIamKeyBodyNameMin).max(createIamKeyBodyNameMax).describe('Name'),
   "roles": zod.array(zod.string()).min(createIamKeyBodyRolesMin).describe('Slugs of predefined or custom roles; the key carries their permissions that can be bound on the organization to a key, within what its creator has')
 })
@@ -3183,7 +3185,7 @@ export const createMyKeyBodyPermissionsMin = 1;
 
 
 export const CreateMyKeyBody = zod.object({
-  "expires_at": zod.iso.datetime({"offset":true}).optional().describe('Expiry time, at most 365 days ahead; when omitted system keys do not expire and organization and user keys expire after 365 days'),
+  "expires_at": zod.iso.datetime({"offset":true}).optional().describe('Expiry time, at most 365 days ahead; when omitted, system keys and keys carrying only lasting permissions, such as tandem.events.write, do not expire, and other organization and user keys expire after 365 days'),
   "name": zod.string().min(createMyKeyBodyNameMin).max(createMyKeyBodyNameMax).describe('Name'),
   "permissions": zod.array(zod.string()).min(createMyKeyBodyPermissionsMin).optional().describe('Permissions the key carries, among those the member holds now in some scope and the creator may grant; all of them when omitted')
 })
@@ -3602,7 +3604,7 @@ export const createSystemKeyBodyPermissionsMin = 1;
 
 
 export const CreateSystemKeyBody = zod.object({
-  "expires_at": zod.iso.datetime({"offset":true}).optional().describe('Expiry time, at most 365 days ahead; when omitted system keys do not expire and organization and user keys expire after 365 days'),
+  "expires_at": zod.iso.datetime({"offset":true}).optional().describe('Expiry time, at most 365 days ahead; when omitted, system keys and keys carrying only lasting permissions, such as tandem.events.write, do not expire, and other organization and user keys expire after 365 days'),
   "name": zod.string().min(createSystemKeyBodyNameMin).max(createSystemKeyBodyNameMax).describe('Name'),
   "permissions": zod.array(zod.string()).min(createSystemKeyBodyPermissionsMin).describe('System permissions the key carries')
 })

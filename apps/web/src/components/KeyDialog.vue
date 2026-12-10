@@ -50,7 +50,11 @@ const draft = () => ({
   days: props.level === 'system' ? undefined : (90 as number | undefined),
 })
 
-const lasting = (value: number | undefined) => (value === undefined ? props.level === 'system' : Number.isInteger(value) && value >= 1 && value <= 365)
+const durable = (slugs: string[]) => {
+  const granted = roles.value.filter((item) => slugs.includes(item.slug)).flatMap((item) => item.permissions.filter(carried))
+  return granted.length > 0 && granted.every((name) => !!rules.value.get(name)?.lasting)
+}
+const lasting = (value: number | undefined) => (value === undefined ? forever.value : Number.isInteger(value) && value >= 1 && value <= 365)
 
 const form = useForm({
   defaultValues: draft(),
@@ -60,6 +64,9 @@ const form = useForm({
     else created[props.level].mutate({ data: { ...body, permissions: value.permissions } })
   },
 })
+
+const chosen = form.useStore((state) => state.values.roles)
+const forever = computed(() => props.level === 'system' || (props.level === 'organization' && durable(chosen.value)))
 
 function toggle(list: string[], name: string, checked: boolean) {
   return checked ? [...list, name] : list.filter((item) => item !== name)
@@ -120,7 +127,7 @@ watch(open, (value) => {
               </FieldError>
             </Field>
           </form.Field>
-          <form.Field v-slot="{ field }" name="days" :validators="{ onChange: ({ value }) => (lasting(value) ? undefined : t('keys.invalid.days')) }">
+          <form.Field v-slot="{ field }" name="days" :validators="{ onChangeListenTo: ['roles'], onChange: ({ value }) => (lasting(value) ? undefined : t('keys.invalid.days')) }">
             <Field :data-invalid="!field.state.meta.isValid">
               <FieldLabel :for="field.name">
                 {{ t('keys.days') }}
@@ -139,7 +146,7 @@ watch(open, (value) => {
                 {{ t('keys.invalid.days') }}
               </FieldError>
               <FieldDescription v-else>
-                {{ t(level === 'system' ? 'keys.optional' : 'keys.range') }}
+                {{ t(level === 'system' ? 'keys.optional' : forever ? 'keys.lasting' : 'keys.range') }}
               </FieldDescription>
             </Field>
           </form.Field>

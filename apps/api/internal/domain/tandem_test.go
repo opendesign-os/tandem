@@ -54,6 +54,9 @@ func TestEventsWrite(t *testing.T) {
 			t.Fatalf("%s holds tandem.events.write", role.Slug)
 		}
 	}
+	if !Catalog.Lasts([]string{EventsWrite}) || Catalog.Lasts([]string{EventsWrite, Scim}) || Catalog.Lasts(nil) {
+		t.Fatal("only keys carrying nothing but tandem.events.write may last")
+	}
 }
 
 func TestSourceLabels(t *testing.T) {

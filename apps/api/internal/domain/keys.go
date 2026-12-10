@@ -114,10 +114,10 @@ func (g Grant) Permissions() ([]string, error) {
 	return permissions, nil
 }
 
-func (l Level) Expiry(requested *time.Time, now time.Time) (*time.Time, error) {
+func (l Level) Expiry(requested *time.Time, now time.Time, lasting bool) (*time.Time, error) {
 	latest := now.AddDate(0, 0, MaximumKeyDays)
 	switch {
-	case requested == nil && l == LevelSystem:
+	case requested == nil && (l == LevelSystem || lasting):
 		return nil, nil
 	case requested == nil:
 		requested = &latest

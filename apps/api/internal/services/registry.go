@@ -1,6 +1,8 @@
 package services
 
 import (
+	"slices"
+
 	"github.com/mspbots/tandem/apps/api/internal/domain"
 	"github.com/mspbots/tandem/apps/api/internal/models"
 )
@@ -8,7 +10,7 @@ import (
 func (s *Services) Registry() models.Registry {
 	registry := models.Registry{}
 	for _, p := range domain.Catalog.Permissions {
-		registry.Permissions = append(registry.Permissions, models.Permission{Name: p.Name, Scopes: p.Scopes, Principals: p.Principals, Issuer: optional(domain.Catalog.Issuers[p.Name])})
+		registry.Permissions = append(registry.Permissions, models.Permission{Name: p.Name, Scopes: p.Scopes, Principals: p.Principals, Issuer: optional(domain.Catalog.Issuers[p.Name]), Lasting: slices.Contains(domain.Catalog.Lasting, p.Name)})
 	}
 	for _, r := range domain.Catalog.Roles {
 		registry.Roles = append(registry.Roles, models.Preset{Slug: r.Slug, Permissions: r.Permissions, Implicit: r.Implicit})

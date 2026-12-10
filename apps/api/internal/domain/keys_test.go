@@ -145,18 +145,21 @@ func TestConversations(t *testing.T) {
 
 func TestExpiry(t *testing.T) {
 	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
-	if got, err := LevelSystem.Expiry(nil, now); got != nil || err != nil {
+	if got, err := LevelSystem.Expiry(nil, now, false); got != nil || err != nil {
 		t.Fatalf("system default gave %v, %v", got, err)
 	}
-	if got, err := LevelUser.Expiry(nil, now); err != nil || !got.Equal(now.AddDate(0, 0, MaximumKeyDays)) {
+	if got, err := LevelUser.Expiry(nil, now, false); err != nil || !got.Equal(now.AddDate(0, 0, MaximumKeyDays)) {
 		t.Fatalf("user default gave %v, %v", got, err)
 	}
+	if got, err := LevelOrganization.Expiry(nil, now, true); got != nil || err != nil {
+		t.Fatalf("lasting organization default gave %v, %v", got, err)
+	}
 	soon := now.Add(90 * time.Minute)
-	if got, err := LevelOrganization.Expiry(&soon, now); err != nil || !got.Equal(soon) {
+	if got, err := LevelOrganization.Expiry(&soon, now, true); err != nil || !got.Equal(soon) {
 		t.Fatalf("90 minutes gave %v, %v", got, err)
 	}
 	for _, moment := range []time.Time{now, now.Add(-time.Hour), now.AddDate(0, 0, MaximumKeyDays+1)} {
-		if _, err := LevelUser.Expiry(&moment, now); !errors.Is(err, ErrInvalid) {
+		if _, err := LevelUser.Expiry(&moment, now, false); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%v gave %v", moment, err)
 		}
 	}
