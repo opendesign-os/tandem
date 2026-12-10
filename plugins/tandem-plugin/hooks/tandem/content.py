@@ -32,6 +32,7 @@ TUNING = {
     "LANGFUSE_OTEL_COMPRESSION": "gzip",
     "LANGFUSE_OTEL_MAX_BATCH_SIZE_BYTES": str(LIMIT),
     "LANGFUSE_TIMEOUT": "70",
+    "LANGFUSE_MEDIA_UPLOAD_THREAD_COUNT": "8",
 }
 
 
@@ -87,11 +88,18 @@ def drain(token: str, log: logging.LoggerAdapter) -> None:
 
 def upload(token: str, log: logging.LoggerAdapter) -> bool:
     pending = queue()
+    slow: set[str] = set()
+    again = False
     while not sender.paused() and not sender.halted(token):
         try:
             session, item = pending.peekitem(last=False)
         except KeyError:
             return True
+        if session in slow:
+            if slow.issuperset(pending):
+                return False
+            behind(pending, session)
+            continue
         transcript = Path(item["transcript_path"])
         left = unread(session, transcript)
         whole = left <= CHUNK
@@ -103,11 +111,24 @@ def upload(token: str, log: logging.LoggerAdapter) -> bool:
             current = pending.pop(session, None)
             if current is not None and (not sent or not whole or current["stamp"] != item["stamp"]):
                 pending[session] = current
-        if not sent:
+        if sent is None:
+            if again:
+                return False
+            slow.add(session)
+            log.info("content session=%s timed out, the others go first", session[-8:])
+        elif not sent:
             return False
+        again = sent is None
         if len(pending):
             time.sleep(PACE)
     return False
+
+
+def behind(pending: Index, session: str) -> None:
+    with pending.transact():
+        current = pending.pop(session, None)
+        if current is not None:
+            pending[session] = current
 
 
 def unread(session: str, transcript: Path) -> int:
@@ -123,7 +144,7 @@ def key(session: str, transcript: Path) -> str:
     return upstream.get_session_state_key(session, str(path or transcript))
 
 
-def send(session: str, transcript: Path, log: logging.LoggerAdapter, *, final: bool) -> bool:
+def send(session: str, transcript: Path, log: logging.LoggerAdapter, *, final: bool) -> bool | None:
     payload = {"session_id": session, "transcript_path": str(transcript), "hook_event_name": "SessionEnd" if final else "Stop"}
     try:
         result = subprocess.run(
@@ -137,7 +158,10 @@ def send(session: str, transcript: Path, log: logging.LoggerAdapter, *, final: b
             creationflags=background.HIDDEN,
             check=False,
         )
-    except (OSError, subprocess.TimeoutExpired) as error:
+    except subprocess.TimeoutExpired:
+        log.info("content failed=TimeoutExpired")
+        return None
+    except OSError as error:
         log.info("content failed=%s", type(error).__name__)
         return False
     log.info("content exit=%d final=%s", result.returncode, final)

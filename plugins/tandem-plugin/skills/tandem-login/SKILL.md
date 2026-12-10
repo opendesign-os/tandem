@@ -2,12 +2,12 @@
 name: tandem-login
 description: Sign in to Tandem: a browser opens the sign-in page and the plugin is connected once the user signs in; with a user code instead when the user asks for it or this computer has no browser. The plugin opens the sign-in page by itself when a session starts without a valid token; use this when that page was closed or never appeared, when Tandem reports an invalid token, when the user gives a sign-in address, or when the user says "log in to Tandem", "tandem login" or "Tandem is not reporting".
 argument-hint: "[sign-in address] [--code]"
-allowed-tools: Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*), PowerShell(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*), Bash(sh *hooks/uv.sh* run *)
+allowed-tools: Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File *uv.ps1* run --quiet --script *), PowerShell(powershell.exe -NoProfile -ExecutionPolicy Bypass -File *uv.ps1* run --quiet --script *), Bash(/bin/sh *uv.sh* run --quiet --script *)
 ---
 
 # Sign in to Tandem
 
-Run the commands below through the plugin's launcher for this computer, which finds uv and runs the script with it: on Windows replace `<launcher>` with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill base directory>/../../hooks/uv.ps1"`, on macOS with `sh "<skill base directory>/../../hooks/uv.sh"`.
+Run the commands below through the plugin's launcher for this computer, which finds uv and runs the script with it: on Windows replace `<launcher>` with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill base directory>/../../hooks/uv.ps1"`, on macOS with `/bin/sh "<skill base directory>/../../hooks/uv.sh"`.
 
 1. Start the sign-in. When the user gives a sign-in address, such as `https://agent.example.com/apps/tandem` from the linking steps of a website, pass it as the value of `--portal` in place of the configured one; add `--code` when the user asks to sign in with a code. Keep `--url` as written:
 

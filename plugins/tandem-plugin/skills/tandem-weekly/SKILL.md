@@ -1,12 +1,12 @@
 ---
 name: tandem-weekly
 description: Write this week's AI work report from the local Claude Code transcripts and, if the user agrees, share it with their manager. Use when the user says "weekly report", "what did I do with AI this week" or "tandem weekly".
-allowed-tools: Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*), PowerShell(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*), Bash(sh *hooks/uv.sh* run *)
+allowed-tools: Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File *uv.ps1* run --quiet --script *), PowerShell(powershell.exe -NoProfile -ExecutionPolicy Bypass -File *uv.ps1* run --quiet --script *), Bash(/bin/sh *uv.sh* run --quiet --script *)
 ---
 
 # Weekly AI report
 
-Run the commands below through the plugin's launcher for this computer, which finds uv and runs the script with it: on Windows replace `<launcher>` with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill base directory>/../../hooks/uv.ps1"`, on macOS with `sh "<skill base directory>/../../hooks/uv.sh"`.
+Run the commands below through the plugin's launcher for this computer, which finds uv and runs the script with it: on Windows replace `<launcher>` with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill base directory>/../../hooks/uv.ps1"`, on macOS with `/bin/sh "<skill base directory>/../../hooks/uv.sh"`.
 
 1. Run the script. The default range is Monday of this week to today; when the user names dates, add `--from YYYY-MM-DD --to YYYY-MM-DD`:
 

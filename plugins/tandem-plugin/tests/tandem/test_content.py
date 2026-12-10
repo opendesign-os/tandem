@@ -22,16 +22,22 @@ def test_send_runs_the_trace_wrapper(upstream, log, monkeypatch, tmp_path):
     assert json.loads(options["input"]) == {"session_id": "session-a", "transcript_path": str(path), "hook_event_name": "SessionEnd"}
     assert options["env"]["CC_LANGFUSE_TRACE_SEED"] == "session-a"
     assert options["env"]["LANGFUSE_OTEL_COMPRESSION"] == "gzip"
+    assert options["env"]["LANGFUSE_MEDIA_UPLOAD_THREAD_COUNT"] == "8"
     assert options["timeout"] == content.TIMEOUT
 
 
-def test_send_reports_a_hung_hook(upstream, log, monkeypatch, tmp_path):
+def test_send_tells_a_timeout_from_a_failure(upstream, log, monkeypatch, tmp_path):
     from tandem import content
 
-    def run(command, **options):
+    def hung(command, **options):
         raise subprocess.TimeoutExpired(command, options["timeout"])
 
-    monkeypatch.setattr(content.subprocess, "run", run)
+    def missing(command, **options):
+        raise OSError("no python")
+
+    monkeypatch.setattr(content.subprocess, "run", hung)
+    assert content.send("session-a", tmp_path / "session-a.jsonl", log, final=False) is None
+    monkeypatch.setattr(content.subprocess, "run", missing)
     assert content.send("session-a", tmp_path / "session-a.jsonl", log, final=False) is False
 
 
@@ -138,6 +144,40 @@ def test_drain_stops_on_a_failure_and_retries_the_entry_last(workers, log, monke
     content.launch("session-b", tmp_path / "b.jsonl", log, final=False)
     content.drain("token-1", log)
     assert list(content.queue()) == ["session-b", "session-a"]
+
+
+def test_drain_sends_the_others_before_a_session_that_timed_out(workers, log, monkeypatch, tmp_path):
+    from tandem import content
+
+    left = {"session-a": [5], "session-b": [5, 2, 2], "session-c": [0]}
+    sent = []
+
+    def send(session, path, log, final):
+        sent.append((session, final))
+        return None if session == "session-a" else True
+
+    monkeypatch.setattr(content, "CHUNK", 3)
+    monkeypatch.setattr(content, "PACE", 0)
+    monkeypatch.setattr(content, "unread", lambda session, transcript: left[session].pop(0))
+    monkeypatch.setattr(content, "send", send)
+    for session in left:
+        content.launch(session, tmp_path / f"{session}.jsonl", log, final=True)
+    content.drain("token-1", log)
+    assert sent == [("session-a", False), ("session-b", False), ("session-c", True), ("session-b", True)]
+    assert list(content.queue()) == ["session-a"]
+
+
+def test_drain_stops_after_two_timeouts_in_a_row(workers, log, monkeypatch, tmp_path):
+    from tandem import content
+
+    sent = []
+    monkeypatch.setattr(content, "PACE", 0)
+    monkeypatch.setattr(content, "send", lambda session, path, log, final: sent.append(session))
+    for session in ("session-a", "session-b", "session-c"):
+        content.launch(session, tmp_path / f"{session}.jsonl", log, final=False)
+    content.drain("token-1", log)
+    assert sent == ["session-a", "session-b"]
+    assert list(content.queue()) == ["session-c", "session-a", "session-b"]
 
 
 def test_drain_waits_while_paused(workers, log, monkeypatch, tmp_path):
