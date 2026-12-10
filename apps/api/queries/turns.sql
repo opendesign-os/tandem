@@ -1,8 +1,8 @@
 -- name: CreateTurn :execrows
-insert into turns (organization, session, number, started, interrupted, subagents, effort, labels, project, token)
+insert into turns (organization, session, number, started, interrupted, subagents, effort, model, labels, project, token)
 values (
     sqlc.arg(organization)::uuid, sqlc.arg(session), sqlc.arg(number), sqlc.arg(started)::timestamptz,
-    sqlc.arg(interrupted), sqlc.arg(subagents), nullif(sqlc.arg(effort)::text, '')::effort, sqlc.arg(labels)::jsonb,
+    sqlc.arg(interrupted), sqlc.arg(subagents), nullif(sqlc.arg(effort)::text, '')::effort, nullif(sqlc.arg(model)::text, ''), sqlc.arg(labels)::jsonb,
     attribute(sqlc.arg(organization)::uuid, sqlc.arg(labels)::jsonb, sqlc.arg(started)::timestamptz), sqlc.narg(token)
 )
 on conflict (organization, session, number) do nothing;

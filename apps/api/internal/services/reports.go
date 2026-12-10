@@ -941,7 +941,7 @@ func (s *Services) efforts(ctx context.Context, f frame, bounds []time.Time) ([]
 	}
 	list := make([]models.Effort, 0, len(rows))
 	for _, row := range rows {
-		list = append(list, models.Effort{Effort: optional(row.Effort), Turns: row.Turns, Tokens: row.Tokens, Cost: row.Cost})
+		list = append(list, models.Effort{Model: optional(row.Model), Effort: optional(row.Effort), Turns: row.Turns, Tokens: row.Tokens, Cost: row.Cost})
 	}
 	return list, nil
 }

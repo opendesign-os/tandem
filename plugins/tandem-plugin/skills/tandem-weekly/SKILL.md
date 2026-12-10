@@ -1,15 +1,17 @@
 ---
 name: tandem-weekly
 description: Write this week's AI work report from the local Claude Code transcripts and, if the user agrees, share it with their manager. Use when the user says "weekly report", "what did I do with AI this week" or "tandem weekly".
-allowed-tools: Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*), PowerShell(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*)
+allowed-tools: Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*), PowerShell(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*), Bash(sh *hooks/uv.sh* run *)
 ---
 
 # Weekly AI report
 
+Run the commands below through the plugin's launcher for this computer, which finds uv and runs the script with it: on Windows replace `<launcher>` with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill base directory>/../../hooks/uv.ps1"`, on macOS with `sh "<skill base directory>/../../hooks/uv.sh"`.
+
 1. Run the script. The default range is Monday of this week to today; when the user names dates, add `--from YYYY-MM-DD --to YYYY-MM-DD`:
 
    ```
-   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill base directory>/../../hooks/uv.ps1" run --quiet --script "<skill base directory>/../../scripts/weekly_digest.py"
+   <launcher> run --quiet --script "<skill base directory>/../../scripts/weekly_digest.py"
    ```
 
 2. The output is JSON: `range` is the date range; `sessions` lists each session's folder (the last segment of its working directory), start time, number of turns, prompt excerpts (the first 200 characters of each), the skills and connectors used, and an excerpt of the last answer.
@@ -22,7 +24,7 @@ allowed-tools: Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*), 
 5. Ask whether to share the report with the manager; the default is not to share. Only after the user clearly agrees, pass the full report to the script on standard input:
 
    ```
-   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill base directory>/../../hooks/uv.ps1" run --quiet --script "<skill base directory>/../../scripts/share.py" --week <Monday of the week of range.from> <<'EOF'
+   <launcher> run --quiet --script "<skill base directory>/../../scripts/share.py" --week <Monday of the week of range.from> <<'EOF'
    full report
    EOF
    ```

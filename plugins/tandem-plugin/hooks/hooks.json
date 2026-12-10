@@ -8,6 +8,12 @@
             "command": "powershell.exe",
             "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "${CLAUDE_PLUGIN_ROOT}/hooks/uv.ps1", "install", "run", "--quiet", "--script", "${CLAUDE_PLUGIN_ROOT}/hooks/tandem_hook.py", "session-start"],
             "async": true
+          },
+          {
+            "type": "command",
+            "command": "/bin/sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/uv.sh", "install", "run", "--quiet", "--script", "${CLAUDE_PLUGIN_ROOT}/hooks/tandem_hook.py", "session-start"],
+            "async": true
           }
         ]
       }
@@ -20,6 +26,12 @@
             "command": "powershell.exe",
             "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "${CLAUDE_PLUGIN_ROOT}/hooks/uv.ps1", "run", "--quiet", "--script", "${CLAUDE_PLUGIN_ROOT}/hooks/tandem_hook.py", "stop"],
             "async": true
+          },
+          {
+            "type": "command",
+            "command": "/bin/sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/uv.sh", "run", "--quiet", "--script", "${CLAUDE_PLUGIN_ROOT}/hooks/tandem_hook.py", "stop"],
+            "async": true
           }
         ]
       }
@@ -31,7 +43,13 @@
             "type": "command",
             "command": "powershell.exe",
             "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "${CLAUDE_PLUGIN_ROOT}/hooks/uv.ps1", "run", "--quiet", "--script", "${CLAUDE_PLUGIN_ROOT}/hooks/tandem_hook.py", "session-end"],
-            "timeout": 5
+            "async": true
+          },
+          {
+            "type": "command",
+            "command": "/bin/sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/uv.sh", "run", "--quiet", "--script", "${CLAUDE_PLUGIN_ROOT}/hooks/tandem_hook.py", "session-end"],
+            "async": true
           }
         ]
       }

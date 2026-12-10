@@ -144,7 +144,7 @@ func (q *Queries) Consumption(ctx context.Context, bounds []time.Time) ([]Consum
 }
 
 const efforts = `-- name: Efforts :many
-select coalesce(t.effort::text, '')::text as effort, count(*) as turns,
+select coalesce(t.model, '')::text as model, coalesce(t.effort::text, '')::text as effort, count(*) as turns,
     coalesce(sum(u.tokens), 0)::bigint as tokens,
     coalesce(sum(u.cost), 0)::float8 as cost
 from turns t
@@ -157,8 +157,8 @@ left join lateral (
 where t.organization = $1::uuid and s.member = any($2::uuid[])
     and (not $3::boolean or t.project is not distinct from $4::bigint)
     and t.started >= $5::timestamptz and t.started < $6::timestamptz
-group by t.effort
-order by t.effort nulls last
+group by t.model, t.effort
+order by t.model nulls last, t.effort nulls last
 `
 
 type EffortsParams struct {
@@ -171,6 +171,7 @@ type EffortsParams struct {
 }
 
 type EffortsRow struct {
+	Model  string  `db:"model"`
 	Effort string  `db:"effort"`
 	Turns  int64   `db:"turns"`
 	Tokens int64   `db:"tokens"`
@@ -194,6 +195,7 @@ func (q *Queries) Efforts(ctx context.Context, arg EffortsParams) ([]EffortsRow,
 	for rows.Next() {
 		var i EffortsRow
 		if err := rows.Scan(
+			&i.Model,
 			&i.Effort,
 			&i.Turns,
 			&i.Tokens,

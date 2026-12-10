@@ -1446,6 +1446,7 @@ export type DayOutput = zod.output<typeof Day>;
 export const Effort = zod.object({
   "cost": zod.number().describe('Estimated cost of those turns in USD'),
   "effort": zod.union([zod.literal('low'),zod.literal('medium'),zod.literal('high'),zod.literal('xhigh'),zod.literal('max'),zod.literal(null)]).nullable().describe('Effort level of the turns, null for turns without one'),
+  "model": zod.string().nullable().describe('Model of the replies that recorded the effort, null for turns without one'),
   "tokens": zod.int().describe('Tokens of those turns, subagents included'),
   "turns": zod.int().describe('Turns in the range')
 })
@@ -1534,9 +1535,10 @@ export const Report = zod.object({
   "efforts": zod.array(zod.object({
   "cost": zod.number().describe('Estimated cost of those turns in USD'),
   "effort": zod.union([zod.literal('low'),zod.literal('medium'),zod.literal('high'),zod.literal('xhigh'),zod.literal('max'),zod.literal(null)]).nullable().describe('Effort level of the turns, null for turns without one'),
+  "model": zod.string().nullable().describe('Model of the replies that recorded the effort, null for turns without one'),
   "tokens": zod.int().describe('Tokens of those turns, subagents included'),
   "turns": zod.int().describe('Turns in the range')
-})).describe('Turns in the range by effort level, from low to max, turns without one last'),
+})).describe('Turns in the range by the model and the effort level that the replies recorded: models by name, levels from low to max, turns without one last'),
   "figures": zod.array(zod.object({
   "name": zod.enum(['turns', 'active_days', 'sessions', 'tokens', 'cost', 'turns_per_session', 'cache_hit_rate', 'tool_success_rate', 'interruption_rate', 'subagents', 'input', 'output', 'cache_read', 'cache_write', 'users', 'new_users', 'active_rate', 'coverage', 'active_days_per_user', 'cost_per_user']).describe('Metric, defined in the statistics rules of the service layer'),
   "previous": zod.number().nullable().describe('Value over the period of the same length right before the range, up to the same moment; null for a rate whose denominator is 0'),
@@ -1881,9 +1883,10 @@ export const Overview = zod.object({
   "efforts": zod.array(zod.object({
   "cost": zod.number().describe('Estimated cost of those turns in USD'),
   "effort": zod.union([zod.literal('low'),zod.literal('medium'),zod.literal('high'),zod.literal('xhigh'),zod.literal('max'),zod.literal(null)]).nullable().describe('Effort level of the turns, null for turns without one'),
+  "model": zod.string().nullable().describe('Model of the replies that recorded the effort, null for turns without one'),
   "tokens": zod.int().describe('Tokens of those turns, subagents included'),
   "turns": zod.int().describe('Turns in the range')
-})).describe('Turns in the range by effort level, from low to max, turns without one last'),
+})).describe('Turns in the range by the model and the effort level that the replies recorded: models by name, levels from low to max, turns without one last'),
   "figures": zod.array(zod.object({
   "name": zod.enum(['turns', 'active_days', 'sessions', 'tokens', 'cost', 'turns_per_session', 'cache_hit_rate', 'tool_success_rate', 'interruption_rate', 'subagents', 'input', 'output', 'cache_read', 'cache_write', 'users', 'new_users', 'active_rate', 'coverage', 'active_days_per_user', 'cost_per_user']).describe('Metric, defined in the statistics rules of the service layer'),
   "previous": zod.number().nullable().describe('Value over the period of the same length right before the range, up to the same moment; null for a rate whose denominator is 0'),

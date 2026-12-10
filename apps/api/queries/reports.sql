@@ -188,7 +188,7 @@ group by s.member, folder
 order by turns desc, folder;
 
 -- name: Efforts :many
-select coalesce(t.effort::text, '')::text as effort, count(*) as turns,
+select coalesce(t.model, '')::text as model, coalesce(t.effort::text, '')::text as effort, count(*) as turns,
     coalesce(sum(u.tokens), 0)::bigint as tokens,
     coalesce(sum(u.cost), 0)::float8 as cost
 from turns t
@@ -201,8 +201,8 @@ left join lateral (
 where t.organization = sqlc.arg(organization)::uuid and s.member = any(sqlc.arg(members)::uuid[])
     and (not sqlc.arg(filtered)::boolean or t.project is not distinct from sqlc.narg(project)::bigint)
     and t.started >= sqlc.arg(since)::timestamptz and t.started < sqlc.arg(until)::timestamptz
-group by t.effort
-order by t.effort nulls last;
+group by t.model, t.effort
+order by t.model nulls last, t.effort nulls last;
 
 -- name: Spans :many
 select s.member, min(t.started)::timestamptz as first, max(t.started)::timestamptz as last

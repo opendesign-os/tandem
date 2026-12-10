@@ -32,6 +32,7 @@ USAGE = {
     "cache_creation_input_tokens": "cache_write_5m",
 }
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
+SYNTHETIC = "<synthetic>"
 TOOLS = 500
 WINDOW = timedelta(days=30)
 
@@ -121,12 +122,18 @@ def agents(value: upstream.Turn, subagents: dict[str, dict], workflows: upstream
     return count
 
 
-def effort(messages: list[dict]) -> str | None:
+def effort(messages: list[dict]) -> tuple[str | None, str | None]:
+    fallback: tuple[str | None, str | None] = (None, None)
     for message in reversed(messages):
-        for key in ("perTurnEffort", "effort"):
-            if message.get(key) in EFFORTS:
-                return message[key]
-    return None
+        level = next((message[key] for key in ("perTurnEffort", "effort") if message.get(key) in EFFORTS), None)
+        if not level:
+            continue
+        body = message.get("message")
+        model = str(body.get("model") or "") if isinstance(body, dict) else ""
+        if model and model != SYNTHETIC:
+            return level, model[:64]
+        fallback = fallback if fallback[0] else (level, None)
+    return fallback
 
 
 def turn(session: str, number: int, value: upstream.Turn, subagents: dict[str, dict], workflows: upstream.WorkflowAgentTranscriptsByRunId) -> dict:
@@ -146,6 +153,7 @@ def turn(session: str, number: int, value: upstream.Turn, subagents: dict[str, d
     spawned = agents(value, subagents, workflows, usage, seen)
     user = value.user_msg
     started = upstream.parse_timestamp(user)
+    level, model = effort(value.assistant_msgs)
     event = {
         "type": "turn",
         "event_id": f"{session}:{number}",
@@ -153,7 +161,8 @@ def turn(session: str, number: int, value: upstream.Turn, subagents: dict[str, d
         "turn": number,
         "started_at": moment(started),
         "labels": labels.labels(user.get("cwd")) or None,
-        "effort": effort(value.assistant_msgs),
+        "effort": level,
+        "model": model,
         "usage": [{"model": model, **counts} for model, counts in usage.items()],
         "tools": tools[:TOOLS],
         "subagents": spawned,

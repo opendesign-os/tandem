@@ -181,7 +181,7 @@ src/
 │                            useRegistry（注册表、角色和开关的定义，带上 useGlossary，另有自定义角色的名称和开关取值的写法）、useNames（单元、项目、范围的显示名和路径）、
 │                            usePage（页面标题）、useSignOut（退出登录）、useOrganization（进入、切换、离开组织）、
 │                            useImpersonation（打开成员选择）、useIdentity（当前身份的姓名、邮箱、首字母，是否正在模拟）、
-│                            useFigures（指标的名称、口径、格式、变化和走势线）、useModels（模型的颜色、堆叠面积和费用排行）、useEfforts（各档 effort 的轮数、token 和估算费用）、
+│                            useFigures（指标的名称、口径、格式、变化和走势线）、useModels（模型的颜色、堆叠面积和费用排行）、useEfforts（按模型和档位的 effort 轮数、token 和估算费用）、
 │                            useHours（星期 × 钟点热力图的数据和标签）、useDays（时间范围里每天的标题）、
 │                            usePlugin（本人的令牌、插件的上报状态、版本是否低于最低版本）、useTranscript（对话的读取、搜索和标题，抽屉和会话详情共用）、
 │                            useCompare（较上期：上一期为 0 显示“新增”，上一期远小于本期或计数不到 5 时显示绝对增量，否则显示百分比）

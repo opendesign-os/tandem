@@ -1545,6 +1545,13 @@
               "null"
             ]
           },
+          "model": {
+            "description": "Model of the replies that recorded the effort, null for turns without one",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "tokens": {
             "description": "Tokens of those turns, subagents included",
             "format": "int64",
@@ -1557,6 +1564,7 @@
           }
         },
         "required": [
+          "model",
           "effort",
           "turns",
           "tokens",
@@ -3315,7 +3323,7 @@
             "type": "array"
           },
           "efforts": {
-            "description": "Turns in the range by effort level, from low to max, turns without one last",
+            "description": "Turns in the range by the model and the effort level that the replies recorded: models by name, levels from low to max, turns without one last",
             "items": {
               "$ref": "#/components/schemas/Effort"
             },
@@ -4981,7 +4989,7 @@
             "type": "array"
           },
           "efforts": {
-            "description": "Turns in the range by effort level, from low to max, turns without one last",
+            "description": "Turns in the range by the model and the effort level that the replies recorded: models by name, levels from low to max, turns without one last",
             "items": {
               "$ref": "#/components/schemas/Effort"
             },
@@ -6448,6 +6456,11 @@
               }
             },
             "type": "object"
+          },
+          "model": {
+            "description": "Model of the reply that recorded the effort; absent when there is none or it was a synthetic reply",
+            "maxLength": 64,
+            "type": "string"
           },
           "session_id": {
             "description": "Session ID of Claude Code",

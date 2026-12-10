@@ -44,6 +44,7 @@ type TurnEvent struct {
 	Subagents   int32     `json:"subagents,omitempty" minimum:"0" doc:"Subagents started in the turn, nested ones included"`
 	Interrupted bool      `json:"interrupted,omitempty" doc:"Whether the member interrupted the turn"`
 	Effort      string    `json:"effort,omitempty" enum:"low,medium,high,xhigh,max" doc:"Effort level Claude Code recorded for the turn; absent when it recorded none"`
+	Model       string    `json:"model,omitempty" maxLength:"64" doc:"Model of the reply that recorded the effort; absent when there is none or it was a synthetic reply"`
 }
 
 type Usage struct {

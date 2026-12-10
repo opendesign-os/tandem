@@ -134,26 +134,28 @@ def test_commands_connectors_and_interruptions(stats, upstream, tmp_path):
     assert events[0]["interrupted"] is True
 
 
-def test_effort_comes_from_the_last_assistant_message_that_records_one(stats, upstream, tmp_path):
+def test_effort_and_its_model_come_from_the_last_reply_that_records_one(stats, upstream, tmp_path):
     path = tmp_path / "session-e.jsonl"
 
-    def assistant(number: int, **levels) -> dict:
-        return {"type": "assistant", "uuid": f"assistant-{number}", "sessionId": "session-e", "timestamp": f"2026-11-30T09:0{number}:01.000Z", **levels, "message": {"id": f"message-{number}", "role": "assistant", "model": "claude-test", "content": [{"type": "text", "text": "Done."}]}}
+    def assistant(number: int, model: str = "claude-opus", **levels) -> dict:
+        return {"type": "assistant", "uuid": f"assistant-{number}", "sessionId": "session-e", "timestamp": f"2026-11-30T09:0{number}:01.000Z", **levels, "message": {"id": f"message-{number}", "role": "assistant", "model": model, "content": [{"type": "text", "text": "Done."}]}}
 
     def user(number: int) -> dict:
         return {"type": "user", "uuid": f"user-{number}", "sessionId": "session-e", "timestamp": f"2026-11-30T09:0{number}:00.000Z", "message": {"role": "user", "content": f"Task {number}."}}
 
     rows = [
-        user(1), assistant(1, effort="high", perTurnEffort="high"), assistant(2, effort="max", perTurnEffort="max"),
+        user(1), assistant(1, effort="high", perTurnEffort="high"), assistant(2, "claude-sonnet", effort="max", perTurnEffort="max"),
         user(3), assistant(3, effort="high", perTurnEffort=None),
         user(4), assistant(4, effort="extreme"),
         user(5), assistant(5),
+        user(6), assistant(6, effort="xhigh"), assistant(7, "<synthetic>", effort="max"),
+        user(8), assistant(8, "<synthetic>", effort="low"),
     ]
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
     events = stats.collect("session-e", path, upstream.SessionState(), final=True).events
-    assert [event.get("effort") for event in events] == ["max", "high", None, None]
-    assert "effort" not in events[3]
+    assert [(event.get("effort"), event.get("model")) for event in events] == [("max", "claude-sonnet"), ("high", "claude-opus"), (None, None), (None, None), ("xhigh", "claude-opus"), ("low", None)]
+    assert "effort" not in events[3] and "model" not in events[3] and "model" not in events[5]
 
 
 def test_session_boundaries(stats):

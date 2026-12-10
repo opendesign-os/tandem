@@ -128,6 +128,7 @@ type Folder struct {
 }
 
 type Effort struct {
+	Model  *string `json:"model" nullable:"true" doc:"Model of the replies that recorded the effort, null for turns without one"`
 	Effort *string `json:"effort" nullable:"true" enum:"low,medium,high,xhigh,max" doc:"Effort level of the turns, null for turns without one"`
 	Turns  int64   `json:"turns" doc:"Turns in the range"`
 	Tokens int64   `json:"tokens" doc:"Tokens of those turns, subagents included"`
@@ -156,7 +157,7 @@ type Report struct {
 	Categories []Category   `json:"categories" doc:"Tool calls in the range by category, most called first"`
 	Records    Records      `json:"records" doc:"Personal records in days"`
 	Folders    []Folder     `json:"folders" doc:"Turns by folder label in the range"`
-	Efforts    []Effort     `json:"efforts" doc:"Turns in the range by effort level, from low to max, turns without one last"`
+	Efforts    []Effort     `json:"efforts" doc:"Turns in the range by the model and the effort level that the replies recorded: models by name, levels from low to max, turns without one last"`
 	Skills     []Use        `json:"skills" doc:"Skill calls in the range"`
 	Connectors []Use        `json:"connectors" doc:"MCP server calls in the range"`
 }
@@ -214,7 +215,7 @@ type Overview struct {
 	Skills       []Rank       `json:"skills" doc:"The 10 most called skills in the range"`
 	Connectors   []Rank       `json:"connectors" doc:"The 10 most called MCP servers in the range"`
 	Folders      []Rank       `json:"folders" doc:"The 10 folders with the most turns in the range, turns without a folder left out"`
-	Efforts      []Effort     `json:"efforts" doc:"Turns in the range by effort level, from low to max, turns without one last"`
+	Efforts      []Effort     `json:"efforts" doc:"Turns in the range by the model and the effort level that the replies recorded: models by name, levels from low to max, turns without one last"`
 }
 
 type Activity struct {

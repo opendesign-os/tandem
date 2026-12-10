@@ -16,7 +16,8 @@ Before you start:
 | Platform | `https://agent.mspbots.ai/apps/tandem` is published and serves `/authorize` and `/device`. Tandem has no OIDC sign-in, so employees can link the plugin only there |
 | claude.ai | A Team or Enterprise organization, and its Owner or Primary Owner for step 1 |
 | Computers: Claude Code | v2.1.285 or later, signed in with the company claude.ai account: API keys and third-party providers don't receive server-managed settings. The terminal, the VS Code and JetBrains extensions and the Code tab of Claude Desktop run the plugin; claude.ai and the Chat and Cowork tabs of Claude Desktop don't, because they take their plugins from the claude.ai account |
-| Computers: tools | git on PATH, for Claude Code to clone the marketplace. uv is optional: the plugin looks for it on PATH and in its usual install folders, and when it finds none, the first session start installs uv 0.13.10 with its official installer into `%USERPROFILE%\.local\bin` and adds that folder to the user PATH |
+| Computers: system | Windows 10/11 or macOS. The macOS launcher is tested on Linux (dash) but not yet on a Mac |
+| Computers: tools | git on PATH, for Claude Code to clone the marketplace. uv is optional: the plugin looks for it on PATH and in its usual install folders, and when it finds none, the first session start installs uv 0.13.10 with its official installer into `%USERPROFILE%\.local\bin` on Windows or `~/.local/bin` on macOS and adds that folder to the user PATH |
 | Computers: network | `github.com`, `api.anthropic.com`, `tandem.mspbots.ai`; `astral.sh` for the installer script and `releases.astral.sh`, or the GitHub release of uv, for uv itself when the plugin installs uv (`UV_INSTALLER_GITHUB_BASE_URL` points the second download at an IT mirror; the installer script still comes from `astral.sh`); PyPI or the uv mirrors IT sets, from which uv fetches Python 3.12 and the hook's dependencies on first use |
 
 ### 1. Add the managed settings
@@ -103,10 +104,10 @@ In a Claude Code session the same takes `/plugin marketplace add opendesign-os/t
 
 | What runs | Prompts | Why |
 |---|---|---|
-| The hooks: SessionStart and Stop in the background, SessionEnd within 5 seconds | None | Hooks start `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/hooks/uv.ps1" … run --quiet --script "${CLAUDE_PLUGIN_ROOT}/hooks/tandem_hook.py" …` directly, without a shell, as the employee, outside permission rules and the sandbox. `uv.ps1` finds uv and runs it; only SessionStart may install it, at most once an hour, and writes the installer's output to `logs/setup.log` in the plugin's data folder. Not yet tested: whether a group policy that enforces AllSigned stops the hooks despite `-ExecutionPolicy Bypass`. The processes they start in the background, for the conversation upload, the end of a session and the sign-in, have no console window |
+| The hooks: SessionStart, Stop and SessionEnd, all in the background | None | Each event has two hooks that start a launcher directly, without a shell, as the employee, outside permission rules and the sandbox: `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/hooks/uv.ps1" … run --quiet --script "${CLAUDE_PLUGIN_ROOT}/hooks/tandem_hook.py" …` for Windows and `/bin/sh "${CLAUDE_PLUGIN_ROOT}/hooks/uv.sh" …` for macOS. On each computer the other one can't start and fails without a message. The launcher finds uv and runs it; only SessionStart may install it, at most once an hour, and writes the installer's output to `logs/setup.log` in the plugin's data folder. Not yet tested: whether a group policy that enforces AllSigned stops the hooks despite `-ExecutionPolicy Bypass`. The processes they start in the background, for the conversation upload, the end of a session and the sign-in, have no console window |
 | The sign-in that the SessionStart hook starts without a valid token | None | It opens the default browser and listens on `127.0.0.1` for 10 minutes at most |
-| The token in Windows Credential Manager | None | A generic credential `tandem-plugin` of the employee's Windows account, read by the hooks and written by the sign-in |
-| `uv.ps1` in `/tandem-login`, `/tandem-weekly` and `/tandem-find` | None | Each skill's `allowed-tools` pre-approves `Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*)` and `PowerShell(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*)` for its turn, which run `uv.ps1` the way the hooks do, without installing; on Windows Claude Code runs them with the PowerShell tool, which is on by default for claude.ai accounts. The pre-approval holds even when the organization sets `allowManagedPermissionRulesOnly`, because the marketplace is declared in the managed `extraKnownMarketplaces` (v2.1.284 or later) |
+| The token in Windows Credential Manager or the macOS login keychain | None | An item `tandem-plugin` of the employee's account, read by the hooks and written by the sign-in. Not yet tested: whether macOS asks for keychain access again after uv updates its Python |
+| The launcher in `/tandem-login`, `/tandem-weekly` and `/tandem-find` | None | Each skill's `allowed-tools` pre-approves `Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*)`, `PowerShell(powershell.exe -NoProfile -ExecutionPolicy Bypass -File:*)` and `Bash(sh *hooks/uv.sh* run *)` for its turn, which run the launcher the way the hooks do, without installing; on Windows Claude Code runs them with the PowerShell tool, which is on by default for claude.ai accounts. The pre-approval holds even when the organization sets `allowManagedPermissionRulesOnly`, because the marketplace is declared in the managed `extraKnownMarketplaces` (v2.1.284 or later) |
 | Anything else Claude runs | As usual | The employee's permission settings |
 
 ## First use
@@ -130,7 +131,7 @@ The plugin gets a personal token from Tandem, which is its OAuth 2.0 authorizati
 
 `/tandem-login` runs `scripts/login.py start` and then `scripts/login.py wait`; each `wait` returns after about 90 seconds and Claude runs it again while it reports `pending`. `/tandem-login <address>` signs in on the site at that address for this sign-in, in place of the sign-in address below; the linking steps on **My plugin** of Tandem and of the platform show the command with their own address, worked out from the address of the page, such as `/tandem-login https://agent.mspbots.ai/apps/tandem`. The token still comes from `TANDEM_URL`, so a site given this way can't send the reports elsewhere.
 
-The token goes into Windows Credential Manager through keyring, as the generic credential `tandem-plugin` whose user name is the Tandem address; it is never written into the plugin options or a file. The hooks read it every time they run, so a new token is used at once. The sign-in in progress, and the last one started automatically, are kept in `login.json` in the plugin data folder.
+The token goes into Windows Credential Manager or the macOS login keychain through keyring, as `tandem-plugin` whose user name is the Tandem address; it is never written into the plugin options or a file. The hooks read it every time they run, so a new token is used at once. The sign-in in progress, and the last one started automatically, are kept in `login.json` in the plugin data folder.
 
 Two options set the addresses:
 
@@ -143,7 +144,7 @@ The hooks, the events, the modules in `hooks/tandem` and the commands are descri
 
 ## What is sent
 
-- **Usage stats**: an event per turn (times, prompt length, tokens per model, tool calls, subagents, interruptions, the effort level Claude Code recorded) and an event when a session starts and when it ends.
+- **Usage stats**: an event per turn (times, prompt length, tokens per model, tool calls, subagents, interruptions, the effort level Claude Code recorded and the model of the reply that recorded it) and an event when a session starts and when it ends.
 - **Labels** on every usage stats event, only those that have a value:
   - `repository`: the git remote of the working directory (`origin`, otherwise the first remote) as `host/path`, without the scheme, credentials, port and `.git`, for example `github.com/mspbots/tandem`. Remotes without a host, such as local paths, give none.
   - `folder`: the last segment of the working directory, `(home)` for the home directory.
@@ -169,7 +170,7 @@ The plugin uses the nearest `.tandem.json` from the working directory up, so the
 | No `tandem-plugin` in `/plugin`, no `/tandem-login` | The managed settings didn't arrive: `/status` doesn't list `Enterprise managed settings (remote)` | Sign in with the company claude.ai account (`claude auth login`), not an API key or a third-party provider; `claude doctor` tells why the fetch failed or was skipped |
 | `/plugin` → **Errors**: `Command 'git' not found or is in an unsafe location` | git isn't on PATH | Install Git for Windows, open a new terminal, check `git --version`, start Claude Code again |
 | `/plugin` → **Errors**: `Git clone timed out after 120s` | `github.com` is slow or blocked | Open access to `github.com`, start Claude Code again |
-| No usage reported after signing in, `logs/tandem.log` in the plugin's data folder stays empty | The hooks can't find or install uv: no network to `astral.sh`, or a group policy blocks PowerShell scripts | Read `logs/setup.log` in the plugin's data folder; install uv with `winget install --id=astral-sh.uv -e`, then start Claude Code again |
+| No usage reported after signing in, `logs/tandem.log` in the plugin's data folder stays empty | The hooks can't find or install uv: no network to `astral.sh`, or a group policy blocks PowerShell scripts | Read `logs/setup.log` in the plugin's data folder; install uv with `winget install --id=astral-sh.uv -e` on Windows or `curl -LsSf https://astral.sh/uv/install.sh \| sh` on macOS, then start Claude Code again |
 | No sign-in page when Claude Code starts | A sign-in started less than a day ago and didn't finish, the plugin arrived during the session, or the computer has no browser | Run `/tandem-login https://agent.mspbots.ai/apps/tandem` |
 | The sign-in tab reads `Cannot reach Tandem at <address>: <reason>` | This computer can't reach Tandem at that address; the reason names the certificate, name resolution, timeout or proxy problem | Open `<address>/healthz` in a browser on the same computer and send IT the reason and whether the page opened. Then run `/tandem-login` |
 | The sign-in page reads `Members do not sign in on this site` | `TANDEM_LOGIN_URL` is empty, so the plugin opened Tandem's own page | Run `/tandem-login https://agent.mspbots.ai/apps/tandem`. For the sign-ins the plugin starts by itself, set **Sign-in address** to the same address in `/plugin configure tandem-plugin@mspbots` |
@@ -191,7 +192,7 @@ uv run --group dev pytest tests/tandem
 uv run --group dev pytest
 ```
 
-The first command runs the wrapper tests, the second adds the upstream tests. The wrapper tests swap Windows Credential Manager for an in-memory keyring; on Windows, one of them starts a real background process to check that it has no console window. The upstream tests assume POSIX: on Windows, seven of them fail because of `HOME`, `fcntl` locks and the log encoding. Run the full suite on Linux.
+The first command runs the wrapper tests, the second adds the upstream tests. The wrapper tests swap the system keyring for an in-memory one; on Windows, one of them starts a real background process to check that it has no console window. The launcher tests run `uv.ps1` on Windows and `uv.sh` elsewhere. The upstream tests assume POSIX: on Windows, seven of them fail because of `HOME`, `fcntl` locks and the log encoding. Run the full suite on Linux.
 
 ## Merging upstream
 

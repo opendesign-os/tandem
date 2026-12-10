@@ -1,7 +1,7 @@
 {
   "name": "tandem-plugin",
   "displayName": "Tandem",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Claude Code usage stats, conversation traces and local commands for Tandem. Forked from the Langfuse Claude Code observability plugin.",
   "author": {
     "name": "MSPbots"

@@ -20,9 +20,9 @@ Tandem 自带一套通用的组织与权限系统，一套部署服务多个组�
 
 ## 范围
 
-覆盖 Windows 电脑上用公司 claude.ai 账号登录的 Claude Code：命令行、VS Code 和 JetBrains 插件、Desktop 的 Code 模式。插件经 claude.ai 的托管设置统一下发。不在范围内：
+覆盖 Windows 和 macOS 电脑上用公司 claude.ai 账号登录的 Claude Code：命令行、VS Code 和 JetBrains 插件、Desktop 的 Code 模式。插件经 claude.ai 的托管设置统一下发。不在范围内：
 
-- macOS 和 Linux 电脑；
+- Linux 电脑；
 - 用 Console API key 登录的 Claude Code：收不到 claude.ai 的托管设置；
 - claude.ai 网页，Claude Desktop 的 Chat 和 Cowork 模式：这几处的插件取自 claude.ai 账号，不读 Claude Code 的托管设置，装不上本插件（2026-12-04 查阅）；
 - 桌面客户端、额度百分比（见[额度百分比](#额度百分比)）；
@@ -98,7 +98,7 @@ Tandem 自带一套通用的组织与权限系统，一套部署服务多个组�
 | 使用统计 | 内部 | 统计库 | 本人；同一组织里有 `tandem.reports.read` 的人看它覆盖的范围 | 2 年 |
 | 对话内容 | 机密 | 私有 Langfuse | 对话审阅者，在报表网站上查看 | 90 天 |
 | 周报分享 | 内部 | 统计库 | 本人和本人的经理 | 2 年 |
-| 个人令牌、API key | 秘密 | 个人令牌在员工电脑的 Windows 凭据管理器，API key 由外部应用或员工自己保管；统计库只存 SHA-256 | — | 吊销或过期为止 |
+| 个人令牌、API key | 秘密 | 个人令牌在员工电脑的系统凭据库（Windows 凭据管理器、macOS 钥匙串），API key 由外部应用或员工自己保管；统计库只存 SHA-256 | — | 吊销或过期为止 |
 | api 的密钥和系统管理员密码 | 秘密 | api 的环境变量：生产在 Dokploy 应用的 Environment Settings，本地在 `apps/api/.env` | — | 轮换为止 |
 | 发送进度、搜索索引 | 个人 | 员工电脑 | 本人 | 卸载插件即删除 |
 
@@ -122,7 +122,7 @@ Tandem 自带一套通用的组织与权限系统，一套部署服务多个组�
 - 身份由登录确定：网站上的成员身份只来自身份提供方验证过的邮箱，或者外部应用为本人签发的 key 和一次性登录链接；个人令牌要员工本人登录后在网站上签发授权码或确认用户码才签发，员工无法冒用别人的身份，令牌可以吊销。
 - 按组织隔离：成员、单元、项目、授权、开关和统计都只在本组织里；组织管理员、组织级 API key 和从外部应用进来的会话都出不了自己的组织；只有系统管理员能进入任意组织，进入时模拟这个组织的一名在职成员，所做的一切记入这个组织的审计。
 - 密钥不下发：能读全部对话的 Langfuse 项目密钥只在 api 上，员工电脑和浏览器都拿不到。
-- 不打扰使用：hook 一律 exit 0，只有 SessionEnd 在前台运行且最多 5 秒，插件起的后台进程不带控制台窗口；api 不可用时照常使用，恢复后从断点补发。
+- 不打扰使用：hook 一律 exit 0，三个 hook 都在后台运行，插件起的后台进程不带控制台窗口；api 不可用时照常使用，恢复后从断点补发。
 - 报表只读统计库：报表页面只显示统计数字；关掉内容通道后报表照常可用。
 - 能看的人尽量少：授权只给到需要的范围，授出的不超过自己有的；看对话是单独的对话审阅者角色，不含在组织管理员里，并且只能看覆盖范围里的；系统管理员只能经模拟成员看到这名成员能看的，员工告知里写明；管理层只看统计数字；只有带 `system.conversations.read` 的系统级 key 签发的 key 能带看对话的权限，而且不超过成员或角色本身的；查看对话、管理操作和导出都记入审计。
 - 组织与权限通用：这套系统不含 Tandem 的业务，Tandem 只在注册表里声明资源、权限、角色、开关和标签，业务只调用 can 和 scope 两个判断；组织结构、授权和开关不为部门、小组等具体形态写死字段，新增组织形态、资源、权限、角色、范围类型、开关、标签或身份源都不改表结构和判断逻辑。
@@ -172,10 +172,11 @@ Tandem 自带一套通用的组织与权限系统，一套部署服务多个组�
 | 39 | 系统管理员可以设置上报排除：按组织、仓库、文件夹、项目或成员邮箱排除一部分会话，命中的统计和对话由插件在本机、api 在入库和转发时丢弃，不上报、不入库；只影响之后的上报，增删记入审计，成员能看到对自己生效的排除项 | 有些仓库、项目或人员（如客户的保密项目）的数据不应采集，在源头不采集比事后删除更彻底；只有系统管理员能改，排除项公开、有审计，员工看得到，不是隐蔽的例外；插件和 api 两道检查，插件还没拉到新的排除项时 api 照样丢弃 | [接入层.md](docs/layers/接入层.md#上报排除) |
 | 40 | 组织管理员可以删除一个会话：在报表的最近会话里删掉它在 Langfuse 里的对话和统计库里的轮次、用量，记入审计；系统管理员模拟成员时也可以，不管被模拟的成员有没有这个权限；API key 不能带这个权限 | 员工把私人内容带进了会话时只删这一个会话，不必走删除全部数据的删除申请；删除不能恢复，只给组织管理员；系统管理员排查问题时可以代为处理；外部应用不经人工操作不能删数据 | [组织与权限.md](docs/layers/组织与权限.md#tandem-的权限) |
 | 41 | 对话上传前在员工电脑上脱敏：用 gitleaks v8.30.1 的规则（原样放在插件里）加三条自己的规则（URL 里的密码、密码赋值、Authorization 头）找出密钥，换成 `[REDACTED:<规则>]`；作为 Langfuse SDK 的 mask，作用于每个观测和 trace 的输入、输出和元数据；规则出错或超时时 SDK 把整个字段换成占位，宁可少传 | 密钥常出现在命令、配置和工具结果里，传到 Langfuse 后能看对话的人都看得到，只能事后作废；在员工电脑上脱敏，认得出的密钥不离开电脑；gitleaks 是用得最广的开源密钥扫描工具（MIT），规则有人持续维护，自己只补它不管的密码；用本机 53.7 MB 会话实测每秒约 1 MB、误报很少（2026-12-06），在后台上传进程里运行，不影响使用 | [端侧层.md](docs/layers/端侧层.md#脱敏) |
-| 42 | 统计事件带每轮的 effort：插件取这一轮最后一条记了 effort 的 assistant 记录，优先用 `perTurnEffort`，没有时用 `effort`；只认 low、medium、high、xhigh、max 五档，认不出或没有记录时不带这个字段。报表按档汇总轮数、token 和估算费用，没有记录的轮次另成一项 | 管理层要知道高档 effort 用了多少轮、花了多少；对话记录的 assistant 记录里带着 `effort` 和 `perTurnEffort`（Claude Code 2.1.330–2.1.336 写的本机记录，2026-12-07 查阅）。【需实测】两个字段的区别和有没有官方说明：本机记录里两者只出现过相同或一方为空 | [端侧层.md](docs/layers/端侧层.md#统计事件) |
+| 42 | 统计事件带每轮的 effort：插件取这一轮最后一条记了 effort 的 assistant 记录，优先用 `perTurnEffort`，没有时用 `effort`；只认 low、medium、high、xhigh、max 五档，认不出或没有记录时不带这个字段；同时带上记下这个档位的那条回复所用的模型 `model`，跳过 `<synthetic>` 合成回复，取不到时不带。报表按模型和档位汇总轮数、token 和估算费用（token 和费用是这些轮次的合计，含子代理用的其他模型），没有记录档位的轮次另成一项，记录了档位但没有模型的（0.11.0 以前的插件上报的）显示为未记录模型 | 管理层要知道哪个模型的高档 effort 用了多少轮、花了多少，effort 是对主对话的模型设的，所以模型取记下 effort 的那条回复，而不是这一轮用量里的模型；对话记录的 assistant 记录里带着 `effort` 和 `perTurnEffort`（Claude Code 2.1.330–2.1.336 写的本机记录，2026-12-07 查阅）。【需实测】两个字段的区别和有没有官方说明：本机记录里两者只出现过相同或一方为空 | [端侧层.md](docs/layers/端侧层.md#统计事件) |
 | 43 | 网关转发对话时给每个 span 盖上身份：用户标识仍是成员 id，另在 metadata 里写成员的 `member.email`、`member.name`、`member.external_id` 和组织的 `organization.name`、`organization.external_id`，值为空的不写；外部 ID 是外部应用注册时给的，对接 Logto 的应用里就是 Logto 用户的 sub 和租户 ID。插件传来的用户标识和 member、organization 开头的 metadata 一律去掉 | 在 Langfuse 里看对话要知道是谁、属于哪个租户，不用回 Tandem 查成员 id；身份只认令牌，插件冒充不了。Langfuse v4 把 `langfuse.trace.metadata.*`、`langfuse.observation.metadata.*` 和整段 JSON 的 `langfuse.trace.metadata` 平铺进同一份 metadata（本地 Langfuse v4 实测，2026-12-07），它的 OTel 入库代码还收 `langfuse.metadata` 和 `ai.telemetry.metadata.*`（读本地 worker 的 OtelIngestionProcessor，2026-12-07），所以这几处都要去掉。【需实测】生产的 Langfuse 切到 v4 写入模式前，这些键是否同样平铺。代价：姓名和邮箱对能进 Langfuse 项目的人可见 | [接入层.md](docs/layers/接入层.md#lf-内容转发) |
 | 44 | 删除申请通过时只删他在这个组织的统计、周报和对话，吊销令牌，不停用成员；成员照常在职，插件重新连接后继续上报 | 删数据和离职是两回事：员工要清掉已上报的内容，不等于不再使用；离职由停用成员处理（外部应用、SCIM 或管理后台） | [服务层.md](docs/layers/服务层.md#删除申请) |
-| 45 | 插件自己准备 uv：三个 hook 和三个 skill 都经 `powershell.exe` 运行插件里的 `hooks/uv.ps1`，它先在 PATH 和 uv 常见的安装目录里找 uv；都没有时，SessionStart 用 uv 官方安装器（固定 0.13.10）装到用户目录并加入用户 PATH，一小时内最多试一次，输出写进插件数据目录的 `logs/setup.log`；Python 和依赖照旧由 uv 第一次运行时准备 | IT 漏装 uv 或 PATH 没配好时，hook 静默失败，网站上却显示已连接（实例：uv 装在 `%USERPROFILE%\.local\bin` 但不在 PATH 里）；Claude Code 的插件没有安装时运行的脚本，最早能运行的是 SessionStart（2026-12-07 查阅）；hook 用 exec 形式（`args`，Claude Code 2.1.139 起）直接启动 Windows 自带的 `powershell.exe`，不依赖 Git Bash 和 PATH 里的 uv | [端侧层.md](docs/layers/端侧层.md#hooksjson) |
+| 45 | 插件自己准备 uv：三个 hook 和三个 skill 都经插件的启动器运行（Windows 是 `hooks/uv.ps1`，macOS 是 `hooks/uv.sh`，见 46），它先在 PATH 和 uv 常见的安装目录里找 uv；都没有时，SessionStart 用 uv 官方安装器（固定 0.13.10）装到用户目录并加入用户 PATH，一小时内最多试一次，输出写进插件数据目录的 `logs/setup.log`；Python 和依赖照旧由 uv 第一次运行时准备 | IT 漏装 uv 或 PATH 没配好时，hook 静默失败，网站上却显示已连接（实例：uv 装在 `%USERPROFILE%\.local\bin` 但不在 PATH 里）；Claude Code 的插件没有安装时运行的脚本，最早能运行的是 SessionStart（2026-12-07 查阅）；hook 用 exec 形式（`args`，Claude Code 2.1.139 起）直接启动系统自带的 `powershell.exe` 或 `/bin/sh`，不依赖 Git Bash 和 PATH 里的 uv | [端侧层.md](docs/layers/端侧层.md#hooksjson) |
+| 46 | 插件支持 macOS：hooks.json 里每个事件挂两条 exec 形式的 hook，一条 `powershell.exe` 运行 `hooks/uv.ps1`，一条 `/bin/sh` 运行 `hooks/uv.sh`，两个启动器做同样的事（找 uv、SessionStart 时没有就装、再用它运行脚本）；三条 hook 都在后台运行，各自电脑上另一条找不到程序、静默失败。skill 的命令按系统选启动器。令牌在 macOS 上存进钥匙串，其余代码本来就按系统分支 | 公司有人用 Mac；hook 没有按操作系统区分的字段，exec 形式的 `command` 又只能是一个程序。实测（Claude Code 2.1.336，Windows）：找不到程序的后台 hook 什么也不显示，前台的 SessionEnd 会打印 `SessionEnd hook … failed: ENOENT`，所以 SessionEnd 也改成后台运行，实测照样跑完；【需实测】macOS 上找不到 `powershell.exe` 的那条同样静默、钥匙串是否弹窗、从 Claude Desktop 启动时的 PATH | [端侧层.md](docs/layers/端侧层.md#hooksjson) |
 
 ## 调研结论
 

@@ -13,7 +13,7 @@ export function useEfforts(efforts: MaybeRefOrGetter<Effort[] | undefined>) {
 
   return computed<Bar[]>(() =>
     (toValue(efforts) ?? []).map((item) => ({
-      label: item.effort ? t(`effort.${item.effort}`) : t('report.unleveled'),
+      label: item.effort ? t('report.leveled', { model: item.model ?? t('report.unmodeled'), level: t(`effort.${item.effort}`) }) : t('report.unleveled'),
       value: item.turns,
       ...(item.effort ? {} : { color: muted }),
       detail: t('report.consumption', { tokens: t('count.tokens', { n: compact(item.tokens) }, item.tokens), cost: formats.currency(item.cost) }),
