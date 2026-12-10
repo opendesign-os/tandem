@@ -243,6 +243,9 @@ def test_graphical_refuses_remote_sessions(monkeypatch):
     monkeypatch.setattr(login.sys, "platform", "win32")
     monkeypatch.setattr(login.webbrowser, "get", lambda: object())
     assert login.graphical() is True
+    monkeypatch.setattr(config, "CLOUD", True)
+    assert login.graphical() is False
+    monkeypatch.setattr(config, "CLOUD", False)
     monkeypatch.setenv("SSH_CONNECTION", "10.0.0.1 50000 10.0.0.2 22")
     assert login.graphical() is False
 
@@ -485,3 +488,33 @@ def test_listen_ignores_another_sign_in(data, monkeypatch):
     monkeypatch.setattr(login.sys, "stdin", io.StringIO(json.dumps({"state": "state-1"})))
     assert login.listen() == 0
     assert login.load()["state"] == "state-2"
+
+
+def test_login_in_the_cloud_links_the_claude_account_without_keeping_the_token(data, cli, vault, monkeypatch, capsys):
+    monkeypatch.setattr(config, "CLOUD", True)
+    monkeypatch.setattr(config, "ACCOUNT", "d1e2c07d-8d96-45cb-a3e6-ac01a9a316d4")
+    cli.replies = [device(), granted(), (200, {"content_upload": True}, "request-4")]
+    run(monkeypatch, "start", "--code", "--url", LOCAL)
+    assert json.loads(capsys.readouterr().out)["mode"] == "device"
+    assert run(monkeypatch, "wait") == 0
+    assert json.loads(capsys.readouterr().out.splitlines()[-1]) == {"ok": True, "email": "user@example.com", "linked": True, "keyed": False}
+    assert cli.requests[-1] == ("GET", f"{LOCAL}/v1/config", None, "tdm_token")
+    assert vault == {}
+    assert not (data / "config.json").exists()
+    assert not login.state().exists()
+
+
+def test_login_in_the_cloud_needs_the_claude_account(data, cli, vault, monkeypatch, capsys):
+    monkeypatch.setattr(config, "CLOUD", True)
+    cli.replies = [device(), granted()]
+    run(monkeypatch, "start", "--code", "--url", LOCAL)
+    assert run(monkeypatch, "wait") == 1
+    assert json.loads(capsys.readouterr().out.splitlines()[-1]) == {"ok": False, "error": login.ERRORS["account"], "request": "request-3"}
+    assert vault == {}
+
+
+def test_login_uses_the_defaults_when_the_skill_left_the_options_unreplaced(cli, monkeypatch, capsys):
+    cli.replies = [device()]
+    run(monkeypatch, "start", "--code", "--url", "${user_config.TANDEM_URL}", "--portal", "${user_config.TANDEM_LOGIN_URL}")
+    assert cli.requests[0][1] == "https://tandem.mspbots.ai/v1/device"
+    assert "${" not in json.loads(capsys.readouterr().out)["verification_uri"]

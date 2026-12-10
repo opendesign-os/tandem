@@ -36,7 +36,7 @@ func (s *Services) Ingest(ctx context.Context, holder domain.Holder, in models.E
 				receipt.Rejected = append(receipt.Rejected, models.Reject(event.Event, field))
 				continue
 			}
-			labels := domain.Keep(event.Labels)
+			labels := keep(holder, event.Labels)
 			if exclusions.Match(labels) {
 				receipt.Excluded++
 				continue
@@ -73,7 +73,7 @@ func (s *Services) Ingest(ctx context.Context, holder domain.Holder, in models.E
 				receipt.Rejected = append(receipt.Rejected, models.Reject(event.Event, field))
 				continue
 			}
-			labels := domain.Keep(event.Labels)
+			labels := keep(holder, event.Labels)
 			if exclusions.Match(labels) {
 				receipt.Excluded++
 				continue
@@ -129,6 +129,14 @@ func (s *Services) Ingest(ctx context.Context, holder domain.Holder, in models.E
 		return models.Receipt{}, fmt.Errorf("store the events: %w", err)
 	}
 	return receipt, nil
+}
+
+func keep(holder domain.Holder, labels models.Labels) map[string]string {
+	kept := domain.Keep(labels)
+	if holder.Delegated() {
+		kept[domain.Runtime] = domain.RuntimeCloud
+	}
+	return kept
 }
 
 func (i *intake) add(event models.TurnEvent) {

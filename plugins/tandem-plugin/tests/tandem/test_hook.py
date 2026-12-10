@@ -108,3 +108,14 @@ def test_parse_tolerates_bad_input():
     assert tandem_hook.parse("[1]") == {}
     assert tandem_hook.parse("{broken") == {}
     assert tandem_hook.parse('{"session_id": "session-a"}') == {"session_id": "session-a"}
+
+
+def test_prepare_names_the_claude_account_to_the_gateway_in_the_cloud(data, monkeypatch):
+    settings = config.Settings(token="key-1", upload=True, debug=False, limit=0, images=True)
+    monkeypatch.setattr(config, "ACCOUNT", "d1e2c07d-8d96-45cb-a3e6-ac01a9a316d4")
+    with mock.patch.dict(os.environ):
+        tandem_hook.prepare(settings)
+        assert os.environ["LANGFUSE_PUBLIC_KEY"] == "tandem"
+        monkeypatch.setattr(config, "CLOUD", True)
+        tandem_hook.prepare(settings)
+        assert (os.environ["LANGFUSE_PUBLIC_KEY"], os.environ["LANGFUSE_SECRET_KEY"]) == ("d1e2c07d-8d96-45cb-a3e6-ac01a9a316d4", "key-1")

@@ -6,7 +6,7 @@ allowed-tools: Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File *uv.
 
 # Weekly AI report
 
-Run the commands below through the plugin's launcher for this computer, which finds uv and runs the script with it: on Windows replace `<launcher>` with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill base directory>/../../hooks/uv.ps1"`, on macOS with `/bin/sh "<skill base directory>/../../hooks/uv.sh"`.
+Run the commands below through the plugin's launcher for this computer, which finds uv and runs the script with it: on Windows replace `<launcher>` with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill base directory>/../../hooks/uv.ps1"`, on macOS and Linux with `/bin/sh "<skill base directory>/../../hooks/uv.sh"`.
 
 1. Run the script. The default range is Monday of this week to today; when the user names dates, add `--from YYYY-MM-DD --to YYYY-MM-DD`:
 

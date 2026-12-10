@@ -1,3 +1,4 @@
+import json
 import os
 import time
 from dataclasses import replace
@@ -13,12 +14,13 @@ SETTINGS = Settings(token="token-1", upload=False, debug=False, limit=20000, ima
 
 @pytest.fixture
 def gateway(data, monkeypatch):
-    state = SimpleNamespace(events=[], paths=[], clients=[], status=200)
+    state = SimpleNamespace(events=[], sent=[], paths=[], clients=[], status=200)
 
     def request(method, path, token="", body=None, timeout=5, client=""):
         state.paths.append(path)
         if path == "/v1/events" and state.status == 200:
             state.events.extend(event["event_id"] for event in body["events"])
+            state.sent.extend(body["events"])
             state.clients.append(client)
         return state.status, {}, ""
 
@@ -255,3 +257,44 @@ def test_other_sessions_are_not_excluded(flow, gateway, uploads, transcript, log
     flow.track("session-a", path, replace(SETTINGS, upload=True, exclusions=({"folder": "private-*"},)), log, final=True)
     assert gateway.events == ["session-a:1", "session-a:2"]
     assert uploads == [("session-a", True)]
+
+
+def test_cloud_sessions_neither_sign_in_nor_send_other_sessions(flow, gateway, uploads, transcript, log, monkeypatch):
+    from tandem import background
+
+    calls = []
+    monkeypatch.setattr(background, "login", lambda logger: calls.append(logger) or True)
+    monkeypatch.setattr(flow, "backfill", lambda token, logger: calls.append("backfill"))
+    path = transcript(1, 2)
+    flow.track("session-a", path, SETTINGS, log)
+    transcript(3)
+    monkeypatch.setattr(config, "CLOUD", True)
+    gateway.status = 401
+    flow.start({"session_id": "session-b"}, SETTINGS, log)
+    gateway.status = 200
+    flow.start({"session_id": "session-b"}, SETTINGS, log)
+    assert calls == []
+    assert [event for event in gateway.events if event.startswith("session-a")] == ["session-a:1"]
+
+
+def test_stop_keeps_the_effort_for_the_turn_it_ended(flow, gateway, uploads, tmp_path, log):
+    path = tmp_path / "session-c.jsonl"
+
+    def rows(number: int) -> list[dict]:
+        return [
+            {"type": "user", "uuid": f"user-{number}", "sessionId": "session-c", "timestamp": f"2026-11-30T09:0{number}:00.000Z", "message": {"role": "user", "content": f"Task {number}."}},
+            {"type": "assistant", "uuid": f"assistant-{number}", "sessionId": "session-c", "timestamp": f"2026-11-30T09:0{number}:01.000Z", "message": {"id": f"message-{number}", "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "text", "text": "Done."}], "usage": {"input_tokens": 1, "output_tokens": 1}}},
+        ]
+
+    def stop(number: int) -> None:
+        with path.open("a", encoding="utf-8") as handle:
+            handle.writelines(json.dumps(row) + "\n" for row in rows(number))
+        flow.report({"session_id": "session-c", "transcript_path": str(path), "model": "claude-opus-5-5", "effort": {"level": ["max", "low"][number - 1]}}, SETTINGS, log, final=False)
+
+    stop(1)
+    assert progress.read("session-c")["hints"] == {"user-1": ["max", "claude-opus-5-5"]}
+    stop(2)
+    assert progress.read("session-c")["hints"] == {"user-2": ["low", "claude-opus-5-5"]}
+    flow.report({"session_id": "session-c", "transcript_path": str(path)}, SETTINGS, log, final=True)
+    assert [(event["turn"], event["effort"], event["model"]) for event in gateway.sent if event["type"] == "turn"] == [(1, "max", "claude-opus-5-5"), (2, "low", "claude-opus-5-5")]
+    assert progress.read("session-c")["hints"] == {}

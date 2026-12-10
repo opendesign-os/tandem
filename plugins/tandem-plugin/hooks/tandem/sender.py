@@ -59,6 +59,8 @@ def recover() -> None:
 def request(method: str, path: str, *, token: str = "", body: Any = None, form: dict | None = None, timeout: float = 5, client: str = "") -> tuple[int, dict, str]:
     agent = f"tandem-plugin/{VERSION} claude-code/{client}" if client else f"tandem-plugin/{VERSION}"
     headers = {"Accept": "application/json", "User-Agent": agent}
+    if config.ACCOUNT:
+        headers["X-Claude-Account-UUID"] = config.ACCOUNT
     if token:
         headers["Authorization"] = f"Bearer {token}"
     data = None

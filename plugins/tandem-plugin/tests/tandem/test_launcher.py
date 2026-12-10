@@ -40,7 +40,7 @@ def test_every_skill_command_runs_through_the_launcher_and_is_allowed():
     for skill in sorted((ROOT / "skills").glob("*/SKILL.md")):
         text = skill.read_text(encoding="utf-8")
         assert re.search(r"^allowed-tools: (.*)$", text, re.MULTILINE)[1] == RULES, skill
-        assert f"on Windows replace `<launcher>` with `{WINDOWS}`, on macOS with `{MACOS}`." in text, skill
+        assert f"on Windows replace `<launcher>` with `{WINDOWS}`, on macOS and Linux with `{MACOS}`." in text, skill
         commands = re.findall(r"^ *```\n *(.+)$", text, re.MULTILINE)
         assert commands
         for command in commands:

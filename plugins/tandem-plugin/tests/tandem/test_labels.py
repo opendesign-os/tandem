@@ -156,3 +156,15 @@ def test_a_rule_excludes_when_every_key_matches(labels):
     assert not labels.excluded(rules, {"folder": "private-notes"})
     assert labels.excluded([{}], {})
     assert not labels.excluded([], {"folder": "work"})
+
+
+def test_the_source_says_where_claude_code_runs(labels, monkeypatch):
+    from tandem import config
+
+    assert labels.source() == {"runtime": "local"}
+    assert labels.source("cli") == {"runtime": "local", "entrypoint": "cli"}
+    monkeypatch.setattr(config, "CLOUD", True)
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "remote_cowork")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ORIGIN", "claude_ai_chat")
+    assert labels.source() == {"runtime": "cloud", "entrypoint": "remote_cowork", "origin": "claude_ai_chat"}
+    assert labels.source("x" * 70)["entrypoint"] == "x" * 64

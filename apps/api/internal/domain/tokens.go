@@ -10,7 +10,10 @@ const (
 	tokenLength = 40
 )
 
-var release = regexp.MustCompile(`^[0-9][0-9A-Za-z.+-]{0,31}$`)
+var (
+	release = regexp.MustCompile(`^[0-9][0-9A-Za-z.+-]{0,31}$`)
+	uuid    = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+)
 
 type Holder struct {
 	ID                     string
@@ -22,16 +25,31 @@ type Holder struct {
 	Name                   string
 	ExternalID             string
 	Path                   string
+	Key                    string
+	AccountUUID            string
 }
 
 func (h Holder) Label() string {
 	return PrincipalUser + ":" + h.Member
 }
 
+func (h Holder) Delegated() bool {
+	return h.Key != ""
+}
+
 type Credential struct {
-	Secret string
-	IP     string
-	Agent  string
+	Secret      string
+	IP          string
+	Agent       string
+	AccountUUID string
+}
+
+func ParseUUID(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if uuid.MatchString(value) {
+		return value
+	}
+	return ""
 }
 
 type Versions struct {

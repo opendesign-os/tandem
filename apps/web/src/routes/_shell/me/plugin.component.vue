@@ -126,6 +126,14 @@ const columns = column.columns([
       ])
     },
   }),
+  column.accessor('account_uuid', {
+    header: () => t('term.claude'),
+    cell: ({ getValue }) => {
+      const value = getValue()
+      return value ? h('code', { class: 'text-xs', title: value }, `${value.slice(0, 8)}…`) : h('span', { class: 'text-muted-foreground' }, '—')
+    },
+    meta: { muted: true, from: '4xl' },
+  }),
   column.display({
     id: 'actions',
     cell: ({ row }) =>

@@ -42,6 +42,10 @@ var schemeDescriptions = map[string]map[string]string{
 }
 
 var operationDescriptions = map[string]map[string]string{
+	"get-config": {
+		"401": "Missing, invalid or revoked personal token (invalid_token), or an invalid, revoked or expired organization key (invalid_key); the organization or the member is deactivated counts as invalid",
+		"403": "The organization key lacks tandem.events.write (forbidden), or the claude.ai account in X-Claude-Account-UUID is missing or not linked to an active member (unbound_account)",
+	},
 	"create-member-key": {
 		"404": "The organization or the member is not found (not_found)",
 		"409": "The member is inactive (member_inactive)",
@@ -114,6 +118,8 @@ var operationDescriptions = map[string]map[string]string{
 	},
 	"send-events": {
 		"400": "The batch cannot be parsed (invalid_request)",
+		"401": "Missing, invalid or revoked personal token (invalid_token), or an invalid, revoked or expired organization key (invalid_key); the organization or the member is deactivated counts as invalid",
+		"403": "The organization key lacks tandem.events.write (forbidden), or the claude.ai account in X-Claude-Account-UUID is missing or not linked to an active member (unbound_account)",
 		"413": "More than 200 events or 1 MB (payload_too_large)",
 	},
 	"create-share": {
@@ -267,8 +273,8 @@ func register(public, signed, keyed huma.API, h *handlers) {
 	plugin := []string{"plugin"}
 	huma.Register(h.polling(public), huma.Operation{OperationID: "authorize-device", Method: http.MethodPost, Path: "/v1/device", Summary: "Start the device authorization of RFC 8628 for the client tandem-plugin: a device code to poll with, a user code for the member to approve at the verification page, valid for 600 seconds, polled every 5 seconds", Tags: plugin, Errors: []int{400, 429, 503}}, h.Authorize)
 	huma.Register(h.polling(public), huma.Operation{OperationID: "create-token", Method: http.MethodPost, Path: "/v1/token", Summary: "Get the personal token of the plugin, returned once with the member's email: poll a device code of RFC 8628 (grant_type urn:ietf:params:oauth:grant-type:device_code) until the member approves, or redeem an authorization code with its PKCE code_verifier of RFC 7636 (grant_type authorization_code)", Tags: plugin, Errors: []int{400, 429, 503}}, h.Token)
-	huma.Register(h.tokened(public, configQuota), huma.Operation{OperationID: "get-config", Method: http.MethodGet, Path: "/v1/config", Summary: "Plugin settings in effect for the member of the token, from their unit up to the organization; 10 requests per token per minute", Tags: plugin, Errors: []int{401, 429, 503}}, h.GetConfig)
-	huma.Register(h.tokened(public, uploadQuota), huma.Operation{OperationID: "send-events", Method: http.MethodPost, Path: "/v1/events", Summary: "Store turn and session events in the organization of the token, deduplicated by event_id and attributed to projects by their labels; 60 requests per token per minute", Tags: plugin, MaxBodyBytes: 1 << 20, SkipValidateBody: true, Errors: []int{400, 401, 413, 429, 503}}, h.SendEvents)
+	huma.Register(h.delegated(public, configQuota), huma.Operation{OperationID: "get-config", Method: http.MethodGet, Path: "/v1/config", Summary: "Plugin settings in effect for the member, from their unit up to the organization: the member of the personal token, or with an organization key holding tandem.events.write the member whose token linked the claude.ai account in X-Claude-Account-UUID; 10 requests per token per minute", Tags: plugin, Errors: []int{401, 403, 429, 503}}, h.GetConfig)
+	huma.Register(h.delegated(public, uploadQuota), huma.Operation{OperationID: "send-events", Method: http.MethodPost, Path: "/v1/events", Summary: "Store turn and session events of the member, deduplicated by event_id and attributed to projects by their labels: the member of the personal token, or with an organization key holding tandem.events.write the member whose token linked the claude.ai account in X-Claude-Account-UUID, the runtime label then set to cloud; 60 requests per token per minute", Tags: plugin, MaxBodyBytes: 1 << 20, SkipValidateBody: true, Errors: []int{400, 401, 403, 413, 429, 503}}, h.SendEvents)
 	huma.Register(h.tokened(public, uploadQuota), huma.Operation{OperationID: "create-share", Method: http.MethodPost, Path: "/v1/shares", Summary: "Share a weekly report with the manager on the member record; sharing the same week again replaces it; 60 requests per token per minute", Tags: plugin, MaxBodyBytes: 256 << 10, Errors: []int{400, 401, 409, 413, 429, 503}}, h.CreateShare)
 
 	applications := []string{"applications"}

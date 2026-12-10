@@ -43,6 +43,7 @@ type Services struct {
 	log      *slog.Logger
 	now      func() time.Time
 	holders  *expirable.LRU[string, domain.Holder]
+	linked   *expirable.LRU[string, string]
 	callers  *expirable.LRU[string, domain.Key]
 	touched  *expirable.LRU[string, struct{}]
 	pricing  atomic.Pointer[domain.Pricing]
@@ -59,6 +60,7 @@ func New(o Options) *Services {
 		log:      o.Log,
 		now:      time.Now,
 		holders:  expirable.NewLRU[string, domain.Holder](10_000, nil, time.Minute),
+		linked:   expirable.NewLRU[string, string](10_000, nil, time.Hour),
 		callers:  expirable.NewLRU[string, domain.Key](10_000, nil, time.Minute),
 		touched:  expirable.NewLRU[string, struct{}](20_000, nil, time.Minute),
 	}

@@ -14,6 +14,7 @@ var (
 	ErrInactive     = errors.New("inactive")
 	ErrImpersonated = errors.New("impersonated")
 	ErrCursor       = errors.New("invalid cursor")
+	ErrUnbound      = errors.New("unbound account")
 )
 
 type Reason struct {

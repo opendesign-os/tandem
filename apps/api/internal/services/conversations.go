@@ -27,9 +27,10 @@ var (
 )
 
 type sight struct {
-	member schemas.MemberRow
-	whole  bool
-	turns  map[string]bool
+	member  schemas.MemberRow
+	whole   bool
+	turns   map[string]bool
+	runtime string
 }
 
 func (v sight) sees(session string, turn int) bool {
@@ -134,7 +135,7 @@ func (s *Services) Conversations(ctx context.Context, viewer domain.Viewer, in m
 	for _, row := range rows {
 		items = append(items, models.Conversation{
 			Session: row.ID, Member: row.Member, Name: row.Name, Email: row.Email, Folder: optional(row.Folder), Projects: row.Projects, Started: row.Started,
-			Duration: int64(row.Ended.Sub(row.Started).Seconds()), Turns: row.Turns, Tokens: row.Tokens, Cost: row.Cost, Content: row.Content,
+			Duration: int64(row.Ended.Sub(row.Started).Seconds()), Turns: row.Turns, Tokens: row.Tokens, Cost: row.Cost, Content: row.Content, Runtime: row.Runtime,
 		})
 	}
 	facets := grouped(in, counts, func(row schemas.ConversationFacetsRow) (string, string, int64) {
@@ -154,14 +155,16 @@ func (s *Services) owner(ctx context.Context, viewer domain.Viewer, session stri
 	if err := admitted(viewer); err != nil {
 		return sight{}, err
 	}
-	member, err := s.store.Conversation(ctx, schemas.ConversationParams{Organization: viewer.Organization, ID: session})
+	row, err := s.store.Conversation(ctx, schemas.ConversationParams{Organization: viewer.Organization, ID: session})
 	if repositories.Missing(err) {
 		return sight{}, domain.Missing("Conversation not found")
 	}
 	if err != nil {
 		return sight{}, fmt.Errorf("find the session: %w", err)
 	}
-	return s.look(ctx, viewer, schemas.MemberParams{ID: &member}, session, since)
+	view, err := s.look(ctx, viewer, schemas.MemberParams{ID: &row.Member}, session, since)
+	view.runtime = row.Runtime
+	return view, err
 }
 
 func (s *Services) Transcript(ctx context.Context, viewer domain.Viewer, in models.SessionPath) (models.Transcript, error) {
@@ -199,7 +202,7 @@ func (s *Services) Transcript(ctx context.Context, viewer domain.Viewer, in mode
 	if err := s.view(ctx, viewer, view.member.Member.ID, map[string]any{"session": in.Session, "turns": turns}); err != nil {
 		return models.Transcript{}, err
 	}
-	return models.Transcript{Member: view.member.Member.ID, Email: email, Name: view.member.Member.Name, Session: in.Session, Folder: folder(roots), Turns: transcript(roots, tools, generations)}, nil
+	return models.Transcript{Member: view.member.Member.ID, Email: email, Name: view.member.Member.Name, Session: in.Session, Folder: folder(roots), Runtime: view.runtime, Turns: transcript(roots, tools, generations)}, nil
 }
 
 func (s *Services) Thinking(ctx context.Context, viewer domain.Viewer, in models.TurnPath) ([]string, error) {
@@ -472,13 +475,14 @@ func (s *Services) DeleteSession(ctx context.Context, viewer domain.Viewer, in m
 	if err := admitted(viewer); err != nil {
 		return err
 	}
-	member, err := s.store.Conversation(ctx, schemas.ConversationParams{Organization: viewer.Organization, ID: in.Session})
+	session, err := s.store.Conversation(ctx, schemas.ConversationParams{Organization: viewer.Organization, ID: in.Session})
 	if repositories.Missing(err) {
 		return domain.Missing("Session not found")
 	}
 	if err != nil {
 		return fmt.Errorf("find the session: %w", err)
 	}
+	member := session.Member
 	owner, err := s.member(ctx, viewer.Organization, member)
 	if err != nil {
 		return err

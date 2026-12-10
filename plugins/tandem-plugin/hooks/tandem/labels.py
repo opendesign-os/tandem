@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 from collections.abc import Iterable
@@ -6,6 +7,8 @@ from functools import cache
 from pathlib import Path, PureWindowsPath
 from typing import Any
 from urllib.parse import urlsplit
+
+from tandem import config
 
 TIMEOUT = 2
 
@@ -15,6 +18,15 @@ def labels(cwd: Any) -> dict[str, str]:
     if not isinstance(cwd, str) or not cwd:
         return {}
     values = {"repository": repository(cwd), "folder": folder(cwd), "project": project(cwd)}
+    return {key: value for key, value in values.items() if value}
+
+
+def source(entrypoint: Any = None) -> dict[str, str]:
+    values = {
+        "runtime": "cloud" if config.CLOUD else "local",
+        "entrypoint": str(entrypoint or os.environ.get("CLAUDE_CODE_ENTRYPOINT") or "")[:64],
+        "origin": os.environ.get("CLAUDE_CODE_SESSION_ORIGIN", "")[:64],
+    }
     return {key: value for key, value in values.items() if value}
 
 

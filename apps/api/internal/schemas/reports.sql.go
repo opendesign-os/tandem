@@ -915,6 +915,80 @@ func (q *Queries) Roster(ctx context.Context, arg RosterParams) ([]RosterRow, er
 	return items, nil
 }
 
+const sources = `-- name: Sources :many
+select case when t.labels ->> 'runtime' = 'cloud' then 'cloud' else 'local' end::text as runtime,
+    coalesce(t.labels ->> 'entrypoint', '')::text as entrypoint, coalesce(t.labels ->> 'origin', '')::text as origin,
+    count(*) as turns, count(distinct s.member) as users,
+    coalesce(sum(u.tokens), 0)::bigint as tokens,
+    coalesce(sum(u.cost), 0)::float8 as cost
+from turns t
+join sessions s on s.organization = t.organization and s.id = t.session
+left join lateral (
+    select sum(input + output + cache_read + cache_write_5m + cache_write_1h) as tokens, sum(cost) as cost
+    from usage
+    where organization = t.organization and session = t.session and turn = t.number
+) u on true
+where t.organization = $1::uuid and s.member = any($2::uuid[])
+    and (not $3::boolean or t.project is not distinct from $4::bigint)
+    and t.started >= $5::timestamptz and t.started < $6::timestamptz
+group by 1, 2, 3
+order by turns desc, 1, 2, 3
+`
+
+type SourcesParams struct {
+	Organization string    `db:"organization"`
+	Members      []string  `db:"members"`
+	Filtered     bool      `db:"filtered"`
+	Project      *int64    `db:"project"`
+	Since        time.Time `db:"since"`
+	Until        time.Time `db:"until"`
+}
+
+type SourcesRow struct {
+	Runtime    string  `db:"runtime"`
+	Entrypoint string  `db:"entrypoint"`
+	Origin     string  `db:"origin"`
+	Turns      int64   `db:"turns"`
+	Users      int64   `db:"users"`
+	Tokens     int64   `db:"tokens"`
+	Cost       float64 `db:"cost"`
+}
+
+func (q *Queries) Sources(ctx context.Context, arg SourcesParams) ([]SourcesRow, error) {
+	rows, err := q.db.Query(ctx, sources,
+		arg.Organization,
+		arg.Members,
+		arg.Filtered,
+		arg.Project,
+		arg.Since,
+		arg.Until,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SourcesRow
+	for rows.Next() {
+		var i SourcesRow
+		if err := rows.Scan(
+			&i.Runtime,
+			&i.Entrypoint,
+			&i.Origin,
+			&i.Turns,
+			&i.Users,
+			&i.Tokens,
+			&i.Cost,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const spans = `-- name: Spans :many
 select s.member, min(t.started)::timestamptz as first, max(t.started)::timestamptz as last
 from turns t

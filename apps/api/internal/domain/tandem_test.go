@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"slices"
 	"testing"
 )
@@ -27,5 +28,39 @@ func TestSessionsDelete(t *testing.T) {
 	}
 	if !slices.Equal(Catalog.Impersonation, []string{SessionsDelete}) {
 		t.Fatalf("impersonation holds %v", Catalog.Impersonation)
+	}
+}
+
+func TestEventsWrite(t *testing.T) {
+	permission, found := Catalog.Permission(EventsWrite)
+	if !found {
+		t.Fatal("tandem.events.write is not declared")
+	}
+	if !permission.Bindable(ScopeOrganization, PrincipalKey) || permission.Bindable(ScopeOrganization, PrincipalUser) || permission.Bindable(ScopeUnit, PrincipalKey) {
+		t.Fatalf("bindable on %v to %v", permission.Scopes, permission.Principals)
+	}
+	if !LevelOrganization.Carries(permission) || LevelSystem.Carries(permission) {
+		t.Fatal("tandem.events.write is not for organization keys")
+	}
+	cloud, err := predefined().Expand(RoleCloud, ScopeOrganization, PrincipalKey)
+	if err != nil || !slices.Equal(cloud, []string{EventsWrite}) {
+		t.Fatalf("cloud expanded to %v, %v", cloud, err)
+	}
+	if _, err := predefined().Expand(RoleCloud, ScopeOrganization, PrincipalUser); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("cloud for a user gave %v", err)
+	}
+	for _, role := range Catalog.Roles {
+		if role.Slug != RoleCloud && slices.Contains(role.Permissions, EventsWrite) {
+			t.Fatalf("%s holds tandem.events.write", role.Slug)
+		}
+	}
+}
+
+func TestSourceLabels(t *testing.T) {
+	for key, length := range map[string]int{Runtime: 16, "entrypoint": 64, "origin": 64} {
+		label, found := Catalog.Label(key)
+		if !found || label.Length != length || label.Rules || label.Source != "plugin" {
+			t.Errorf("label %s is %+v, %v", key, label, found)
+		}
 	}
 }

@@ -14,7 +14,12 @@ type Batch struct {
 	Events []Event `json:"events" maxItems:"200" doc:"Turn and session events, at most 200 and 1 MB per batch; an invalid event is rejected alone and the others are stored"`
 }
 
+type Delegation struct {
+	AccountUUID string `header:"X-Claude-Account-UUID" doc:"UUID of the claude.ai account Claude Code runs under, CLAUDE_CODE_ACCOUNT_UUID; a value that is not a UUID counts as absent. With a personal token it links the account to the token: the first member to link an account keeps it. With an organization key holding tandem.events.write it is required and names the member through the token that linked it"`
+}
+
 type BatchRequest struct {
+	Delegation
 	Body    Batch
 	RawBody []byte
 }

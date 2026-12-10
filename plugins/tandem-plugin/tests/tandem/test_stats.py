@@ -18,7 +18,7 @@ def test_trailing_turn_waits_until_closed(stats, upstream, fixture_transcript_pa
             "session_id": "session-simple",
             "turn": 1,
             "started_at": "2026-01-01T00:00:00.000Z",
-            "labels": {"folder": "repo"},
+            "labels": {"folder": "repo", "runtime": "local"},
             "usage": [{"model": "claude-test", "input": 10, "output": 5, "cache_read": 0, "cache_write_5m": 0, "cache_write_1h": 0}],
             "tools": [],
             "subagents": 0,
@@ -39,7 +39,7 @@ def test_numbers_follow_the_transcript_across_runs(stats, upstream, transcript):
     reading = stats.collect("session-a", path, reading.state, final=True)
     assert [event["event_id"] for event in reading.events] == ["session-a:3"]
     assert reading.events[0]["usage"][0]["cache_write_1h"] == 7
-    assert reading.events[0]["labels"] == {"folder": "tandem"}
+    assert reading.events[0]["labels"] == {"folder": "tandem", "runtime": "local"}
     assert reading.client == "2.1.300"
     assert reading.state.turn_count == 3
 
@@ -162,16 +162,67 @@ def test_session_boundaries(stats):
     start = stats.boundary("session-a", "start", {"source": "resume", "cwd": "/work/tandem"})
     end = stats.boundary("session-a", "end", {"reason": "clear"})
     assert set(start) == {"type", "event_id", "phase", "session_id", "at", "labels"}
-    assert (start["phase"], start["labels"]) == ("start", {"folder": "tandem"})
+    assert (start["phase"], start["labels"]) == ("start", {"folder": "tandem", "runtime": "local"})
     assert start["event_id"].startswith("session-a:start:")
-    assert set(end) == {"type", "event_id", "phase", "session_id", "at"}
-    assert end["phase"] == "end"
+    assert (end["phase"], end["labels"]) == ("end", {"runtime": "local"})
 
 
 def test_turn_and_session_events_carry_labels(stats, labels, upstream, transcript, monkeypatch):
     monkeypatch.setattr(labels, "repository", lambda cwd: "github.com/mspbots/tandem")
     monkeypatch.setattr(labels, "project", lambda cwd: "billing")
-    expected = {"repository": "github.com/mspbots/tandem", "folder": "tandem", "project": "billing"}
+    expected = {"repository": "github.com/mspbots/tandem", "folder": "tandem", "project": "billing", "runtime": "local"}
     events = stats.collect("session-a", transcript(1, 2), upstream.SessionState(), final=True).events
     assert [event["labels"] for event in events] == [expected, expected]
     assert stats.boundary("session-a", "end", {"cwd": "/work/tandem", "reason": "clear"})["labels"] == expected
+
+
+def test_cloud_events_carry_where_claude_code_ran(stats, upstream, transcript, monkeypatch):
+    from tandem import config
+
+    monkeypatch.setattr(config, "CLOUD", True)
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "remote_cowork")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ORIGIN", "claude_ai_chat")
+    path = transcript(1, 2)
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    rows[0]["entrypoint"] = "claude-desktop"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+    events = stats.collect("session-a", path, upstream.SessionState(), final=True).events
+
+    assert [event["labels"] for event in events] == [
+        {"folder": "tandem", "runtime": "cloud", "entrypoint": "claude-desktop", "origin": "claude_ai_chat"},
+        {"folder": "tandem", "runtime": "cloud", "entrypoint": "remote_cowork", "origin": "claude_ai_chat"},
+    ]
+    assert stats.boundary("session-a", "start", {})["labels"] == {"runtime": "cloud", "entrypoint": "remote_cowork", "origin": "claude_ai_chat"}
+
+
+def test_the_stop_effort_fills_its_own_turn_only(stats, upstream, tmp_path):
+    path = tmp_path / "session-c.jsonl"
+
+    def user(number: int) -> dict:
+        return {"type": "user", "uuid": f"user-{number}", "sessionId": "session-c", "timestamp": f"2026-11-30T09:0{number}:00.000Z", "message": {"role": "user", "content": f"Task {number}."}}
+
+    def assistant(number: int, model: str, **levels) -> dict:
+        return {"type": "assistant", "uuid": f"assistant-{number}", "sessionId": "session-c", "timestamp": f"2026-11-30T09:0{number}:01.000Z", **levels, "message": {"id": f"message-{number}", "role": "assistant", "model": model, "content": [{"type": "text", "text": "Done."}]}}
+
+    rows = [user(1), assistant(1, "claude-sonnet"), user(2), assistant(2, "claude-opus", effort="low"), user(3), assistant(3, "<synthetic>"), user(4), assistant(4, "claude-opus")]
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    hints = {
+        "user-1": stats.hint({"model": "claude-opus-5-5", "effort": {"level": "max"}}),
+        "user-2": stats.hint({"model": "claude-opus-5-5", "effort": {"level": "high"}}),
+        "user-3": stats.hint({"model": {"id": "claude-opus-5-5"}, "effort": {"level": "xhigh"}}),
+        "user-9": ["medium", None],
+    }
+
+    events = stats.collect("session-c", path, upstream.SessionState(), final=True, hints=hints).events
+
+    assert [(event.get("effort"), event.get("model")) for event in events] == [("max", "claude-sonnet"), ("low", "claude-opus"), ("xhigh", "claude-opus-5-5"), (None, None)]
+    assert hints == {"user-9": ["medium", None]}
+
+
+def test_stop_hints_need_a_known_level(stats):
+    assert stats.hint({"model": "claude-opus-5-5", "effort": {"level": "max"}}) == ["max", "claude-opus-5-5"]
+    assert stats.hint({"model": "<synthetic>", "effort": {"level": "low"}}) == ["low", None]
+    assert stats.hint({"effort": {"level": "extreme"}}) is None
+    assert stats.hint({"effort": "max"}) is None
+    assert stats.hint({"model": "claude-opus-5-5"}) is None

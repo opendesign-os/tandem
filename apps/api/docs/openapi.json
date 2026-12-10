@@ -1213,6 +1213,14 @@
             },
             "type": "array"
           },
+          "runtime": {
+            "description": "Where the session ran: local on a computer, or cloud in claude.ai, where the plugin uploads with the organization key and Tandem finds the member through the claude.ai account",
+            "enum": [
+              "local",
+              "cloud"
+            ],
+            "type": "string"
+          },
           "session": {
             "description": "Session ID of Claude Code, the same in Langfuse",
             "type": "string"
@@ -1245,7 +1253,8 @@
           "turns",
           "tokens",
           "cost",
-          "content"
+          "content",
+          "runtime"
         ],
         "type": "object"
       },
@@ -3391,6 +3400,13 @@
             },
             "type": "array"
           },
+          "sources": {
+            "description": "Turns in the range by where Claude Code ran, its entrypoint and the origin of the session, most turns first",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array"
+          },
           "timezone": {
             "description": "report_timezone in effect for the scope; days, weeks and hours are counted in it",
             "type": "string"
@@ -3416,6 +3432,7 @@
           "connectors",
           "folders",
           "efforts",
+          "sources",
           "scope",
           "project",
           "timezone"
@@ -5057,6 +5074,13 @@
             },
             "type": "array"
           },
+          "sources": {
+            "description": "Turns in the range by where Claude Code ran, its entrypoint and the origin of the session, most turns first",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array"
+          },
           "timezone": {
             "description": "Time zone of the member; days, weeks and hours are counted in it",
             "type": "string"
@@ -5092,6 +5116,7 @@
           "records",
           "folders",
           "efforts",
+          "sources",
           "skills",
           "connectors"
         ],
@@ -5406,9 +5431,19 @@
             "additionalProperties": true,
             "description": "Labels of the session; keys the registry does not declare are dropped",
             "properties": {
+              "entrypoint": {
+                "description": "Reported by the plugin",
+                "maxLength": 64,
+                "type": "string"
+              },
               "folder": {
                 "description": "Reported by the plugin",
                 "maxLength": 128,
+                "type": "string"
+              },
+              "origin": {
+                "description": "Reported by the plugin",
+                "maxLength": 64,
                 "type": "string"
               },
               "project": {
@@ -5419,6 +5454,11 @@
               "repository": {
                 "description": "Reported by the plugin",
                 "maxLength": 256,
+                "type": "string"
+              },
+              "runtime": {
+                "description": "Reported by the plugin",
+                "maxLength": 16,
                 "type": "string"
               }
             },
@@ -5865,6 +5905,63 @@
         ],
         "type": "object"
       },
+      "Source": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "description": "Estimated cost of those turns in USD",
+            "format": "double",
+            "type": "number"
+          },
+          "entrypoint": {
+            "description": "CLAUDE_CODE_ENTRYPOINT the plugin reported, such as cli, claude-desktop, claude-vscode, remote or remote_cowork; null when not reported",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "CLAUDE_CODE_SESSION_ORIGIN the plugin reported, such as claude_ai_chat; null when not reported",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runtime": {
+            "description": "Where Claude Code ran: local on a computer, cloud in claude.ai; turns without the runtime label count as local, since plugins before 0.13.0 ran only on computers",
+            "enum": [
+              "local",
+              "cloud"
+            ],
+            "type": "string"
+          },
+          "tokens": {
+            "description": "Tokens of those turns, subagents included",
+            "format": "int64",
+            "type": "integer"
+          },
+          "turns": {
+            "description": "Turns in the range",
+            "format": "int64",
+            "type": "integer"
+          },
+          "users": {
+            "description": "Members with those turns",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runtime",
+          "entrypoint",
+          "origin",
+          "turns",
+          "users",
+          "tokens",
+          "cost"
+        ],
+        "type": "object"
+      },
       "Span": {
         "additionalProperties": false,
         "properties": {
@@ -6139,6 +6236,14 @@
       "Token": {
         "additionalProperties": false,
         "properties": {
+          "account_uuid": {
+            "description": "UUID of the claude.ai account the plugin last reported with this token; events that the plugin sends from claude.ai with the organization key and this account count for the member, null when none was reported",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "client_version": {
             "description": "Claude Code version reported by the last request",
             "type": [
@@ -6223,6 +6328,7 @@
           "ip",
           "plugin_version",
           "client_version",
+          "account_uuid",
           "revoked_at"
         ],
         "type": "object"
@@ -6329,6 +6435,14 @@
             "description": "Name of the member",
             "type": "string"
           },
+          "runtime": {
+            "description": "Where the session ran: local on a computer, or cloud in claude.ai, where the plugin uploads with the organization key and Tandem finds the member through the claude.ai account",
+            "enum": [
+              "local",
+              "cloud"
+            ],
+            "type": "string"
+          },
           "session": {
             "description": "Session ID",
             "type": "string"
@@ -6347,6 +6461,7 @@
           "name",
           "session",
           "folder",
+          "runtime",
           "turns"
         ],
         "type": "object"
@@ -6439,9 +6554,19 @@
             "additionalProperties": true,
             "description": "Labels of the turn; keys the registry does not declare are dropped",
             "properties": {
+              "entrypoint": {
+                "description": "Reported by the plugin",
+                "maxLength": 64,
+                "type": "string"
+              },
               "folder": {
                 "description": "Reported by the plugin",
                 "maxLength": 128,
+                "type": "string"
+              },
+              "origin": {
+                "description": "Reported by the plugin",
+                "maxLength": 64,
                 "type": "string"
               },
               "project": {
@@ -6452,6 +6577,11 @@
               "repository": {
                 "description": "Reported by the plugin",
                 "maxLength": 256,
+                "type": "string"
+              },
+              "runtime": {
+                "description": "Reported by the plugin",
+                "maxLength": 16,
                 "type": "string"
               }
             },
@@ -7941,7 +8071,7 @@
     },
     "/api/admin/tokens": {
       "get": {
-        "description": "Sortable: name, email, unit, created_at, seen_at, plugin_version, client_version; prefix - for descending.\nFilters: unit, state, plugin_version, client_version, seen_at_from, seen_at_to; comma-separated values match any of them.\nFacets: state, plugin_version, client_version.\nq searches: name, email, hint, ip.",
+        "description": "Sortable: name, email, unit, created_at, seen_at, plugin_version, client_version; prefix - for descending.\nFilters: unit, state, plugin_version, client_version, seen_at_from, seen_at_to; comma-separated values match any of them.\nFacets: state, plugin_version, client_version.\nq searches: name, email, hint, ip, account_uuid.",
         "operationId": "list-admin-tokens",
         "parameters": [
           {
@@ -8012,12 +8142,12 @@
             }
           },
           {
-            "description": "Case-insensitive search in name, email, hint, ip",
+            "description": "Case-insensitive search in name, email, hint, ip, account_uuid",
             "explode": false,
             "in": "query",
             "name": "q",
             "schema": {
-              "description": "Case-insensitive search in name, email, hint, ip",
+              "description": "Case-insensitive search in name, email, hint, ip, account_uuid",
               "maxLength": 200,
               "type": "string"
             }
@@ -15732,7 +15862,7 @@
     },
     "/api/me/tokens": {
       "get": {
-        "description": "Sortable: name, email, unit, created_at, seen_at, plugin_version, client_version; prefix - for descending.\nFilters: unit, state, plugin_version, client_version, seen_at_from, seen_at_to; comma-separated values match any of them.\nFacets: state, plugin_version, client_version.\nq searches: name, email, hint, ip.",
+        "description": "Sortable: name, email, unit, created_at, seen_at, plugin_version, client_version; prefix - for descending.\nFilters: unit, state, plugin_version, client_version, seen_at_from, seen_at_to; comma-separated values match any of them.\nFacets: state, plugin_version, client_version.\nq searches: name, email, hint, ip, account_uuid.",
         "operationId": "list-my-tokens",
         "parameters": [
           {
@@ -15803,12 +15933,12 @@
             }
           },
           {
-            "description": "Case-insensitive search in name, email, hint, ip",
+            "description": "Case-insensitive search in name, email, hint, ip, account_uuid",
             "explode": false,
             "in": "query",
             "name": "q",
             "schema": {
-              "description": "Case-insensitive search in name, email, hint, ip",
+              "description": "Case-insensitive search in name, email, hint, ip, account_uuid",
               "maxLength": 200,
               "type": "string"
             }
@@ -19873,6 +20003,17 @@
     "/v1/config": {
       "get": {
         "operationId": "get-config",
+        "parameters": [
+          {
+            "description": "UUID of the claude.ai account Claude Code runs under, CLAUDE_CODE_ACCOUNT_UUID; a value that is not a UUID counts as absent. With a personal token it links the account to the token: the first member to link an account keeps it. With an organization key holding tandem.events.write it is required and names the member through the token that linked it",
+            "in": "header",
+            "name": "X-Claude-Account-UUID",
+            "schema": {
+              "description": "UUID of the claude.ai account Claude Code runs under, CLAUDE_CODE_ACCOUNT_UUID; a value that is not a UUID counts as absent. With a personal token it links the account to the token: the first member to link an account keeps it. With an organization key holding tandem.events.write it is required and names the member through the token that linked it",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -19892,7 +20033,17 @@
                 }
               }
             },
-            "description": "Missing, invalid or revoked personal token, or its organization or member is deactivated (invalid_token)"
+            "description": "Missing, invalid or revoked personal token (invalid_token), or an invalid, revoked or expired organization key (invalid_key); the organization or the member is deactivated counts as invalid"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "The organization key lacks tandem.events.write (forbidden), or the claude.ai account in X-Claude-Account-UUID is missing or not linked to an active member (unbound_account)"
           },
           "429": {
             "content": {
@@ -19928,9 +20079,14 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "key": [
+              "tandem.events.write"
+            ]
           }
         ],
-        "summary": "Plugin settings in effect for the member of the token, from their unit up to the organization; 10 requests per token per minute",
+        "summary": "Plugin settings in effect for the member, from their unit up to the organization: the member of the personal token, or with an organization key holding tandem.events.write the member whose token linked the claude.ai account in X-Claude-Account-UUID; 10 requests per token per minute",
         "tags": [
           "plugin"
         ]
@@ -20018,6 +20174,17 @@
     "/v1/events": {
       "post": {
         "operationId": "send-events",
+        "parameters": [
+          {
+            "description": "UUID of the claude.ai account Claude Code runs under, CLAUDE_CODE_ACCOUNT_UUID; a value that is not a UUID counts as absent. With a personal token it links the account to the token: the first member to link an account keeps it. With an organization key holding tandem.events.write it is required and names the member through the token that linked it",
+            "in": "header",
+            "name": "X-Claude-Account-UUID",
+            "schema": {
+              "description": "UUID of the claude.ai account Claude Code runs under, CLAUDE_CODE_ACCOUNT_UUID; a value that is not a UUID counts as absent. With a personal token it links the account to the token: the first member to link an account keeps it. With an organization key holding tandem.events.write it is required and names the member through the token that linked it",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -20057,7 +20224,17 @@
                 }
               }
             },
-            "description": "Missing, invalid or revoked personal token, or its organization or member is deactivated (invalid_token)"
+            "description": "Missing, invalid or revoked personal token (invalid_token), or an invalid, revoked or expired organization key (invalid_key); the organization or the member is deactivated counts as invalid"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "The organization key lacks tandem.events.write (forbidden), or the claude.ai account in X-Claude-Account-UUID is missing or not linked to an active member (unbound_account)"
           },
           "413": {
             "content": {
@@ -20103,9 +20280,14 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "key": [
+              "tandem.events.write"
+            ]
           }
         ],
-        "summary": "Store turn and session events in the organization of the token, deduplicated by event_id and attributed to projects by their labels; 60 requests per token per minute",
+        "summary": "Store turn and session events of the member, deduplicated by event_id and attributed to projects by their labels: the member of the personal token, or with an organization key holding tandem.events.write the member whose token linked the claude.ai account in X-Claude-Account-UUID, the runtime label then set to cloud; 60 requests per token per minute",
         "tags": [
           "plugin"
         ]

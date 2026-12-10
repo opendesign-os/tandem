@@ -238,6 +238,10 @@ func (s *Services) report(ctx context.Context, organization string, member schem
 	if err != nil {
 		return models.Report{}, err
 	}
+	sources, err := s.sources(ctx, f, f.period.Window(location))
+	if err != nil {
+		return models.Report{}, err
+	}
 	favorite := used[member.Member.ID]
 	if favorite == nil {
 		favorite = &favorites{skills: []models.Use{}, connectors: []models.Use{}}
@@ -261,6 +265,7 @@ func (s *Services) report(ctx context.Context, organization string, member schem
 		Records:    records(turns, year, today, yearly[member.Member.ID]),
 		Folders:    shelves(folders),
 		Efforts:    efforts,
+		Sources:    sources,
 		Skills:     favorite.skills,
 		Connectors: favorite.connectors,
 	}, nil
@@ -578,6 +583,10 @@ func (s *Services) Overview(ctx context.Context, viewer domain.Viewer, in models
 	if err != nil {
 		return models.Overview{}, err
 	}
+	sources, err := s.sources(ctx, f, bounds)
+	if err != nil {
+		return models.Overview{}, err
+	}
 	current, err := s.popular(ctx, f, bounds)
 	if err != nil {
 		return models.Overview{}, err
@@ -612,6 +621,7 @@ func (s *Services) Overview(ctx context.Context, viewer domain.Viewer, in models
 		Connectors:   rank(current.connectors, previous.connectors),
 		Folders:      rank(current.folders, previous.folders),
 		Efforts:      efforts,
+		Sources:      sources,
 	}, nil
 }
 
@@ -942,6 +952,18 @@ func (s *Services) efforts(ctx context.Context, f frame, bounds []time.Time) ([]
 	list := make([]models.Effort, 0, len(rows))
 	for _, row := range rows {
 		list = append(list, models.Effort{Model: optional(row.Model), Effort: optional(row.Effort), Turns: row.Turns, Tokens: row.Tokens, Cost: row.Cost})
+	}
+	return list, nil
+}
+
+func (s *Services) sources(ctx context.Context, f frame, bounds []time.Time) ([]models.Source, error) {
+	rows, err := s.store.Sources(ctx, schemas.SourcesParams{Organization: f.organization, Members: f.people, Filtered: f.filtered, Project: f.project, Since: bounds[0], Until: bounds[1]})
+	if err != nil {
+		return nil, fmt.Errorf("count the turns by source: %w", err)
+	}
+	list := make([]models.Source, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, models.Source{Runtime: row.Runtime, Entrypoint: optional(row.Entrypoint), Origin: optional(row.Origin), Turns: row.Turns, Users: row.Users, Tokens: row.Tokens, Cost: row.Cost})
 	}
 	return list, nil
 }

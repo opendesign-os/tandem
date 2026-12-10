@@ -117,3 +117,24 @@ func TestWithholdDropsTheSpansOfWithheldSessions(t *testing.T) {
 		t.Fatalf("spans left = %v", request.ResourceSpans)
 	}
 }
+
+func TestStampMarksConversationsTheCloudKeyUploads(t *testing.T) {
+	account := "d1e2c07d-8d96-45cb-a3e6-ac01a9a316d4"
+	request := func() *collector.ExportTraceServiceRequest {
+		return &collector.ExportTraceServiceRequest{ResourceSpans: []*spans.ResourceSpans{{ScopeSpans: []*spans.ScopeSpans{{Spans: []*spans.Span{
+			{Attributes: []*common.KeyValue{attribute("session.id", "s"), attribute("langfuse.trace.metadata.member.credential", "token")}},
+		}}}}}}
+	}
+	personal, delegated := request(), request()
+
+	stamp(personal, domain.Holder{ID: "token-1", Member: "member-1"})
+	stamp(delegated, domain.Holder{ID: "token-1", Member: "member-1", Key: "key-1", AccountUUID: account})
+
+	if got := flatten(personal.ResourceSpans[0].ScopeSpans[0].Spans[0].Attributes); !maps.Equal(got, map[string]string{"session.id": "s", "user.id": "member-1"}) {
+		t.Errorf("personal token span = %v", got)
+	}
+	want := map[string]string{"session.id": "s", "user.id": "member-1", "langfuse.trace.metadata.member.credential": "key", "langfuse.trace.metadata.member.account_uuid": account}
+	if got := flatten(delegated.ResourceSpans[0].ScopeSpans[0].Spans[0].Attributes); !maps.Equal(got, want) {
+		t.Errorf("cloud key span = %v", got)
+	}
+}

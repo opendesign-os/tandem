@@ -204,6 +204,25 @@ where t.organization = sqlc.arg(organization)::uuid and s.member = any(sqlc.arg(
 group by t.model, t.effort
 order by t.model nulls last, t.effort nulls last;
 
+-- name: Sources :many
+select case when t.labels ->> 'runtime' = 'cloud' then 'cloud' else 'local' end::text as runtime,
+    coalesce(t.labels ->> 'entrypoint', '')::text as entrypoint, coalesce(t.labels ->> 'origin', '')::text as origin,
+    count(*) as turns, count(distinct s.member) as users,
+    coalesce(sum(u.tokens), 0)::bigint as tokens,
+    coalesce(sum(u.cost), 0)::float8 as cost
+from turns t
+join sessions s on s.organization = t.organization and s.id = t.session
+left join lateral (
+    select sum(input + output + cache_read + cache_write_5m + cache_write_1h) as tokens, sum(cost) as cost
+    from usage
+    where organization = t.organization and session = t.session and turn = t.number
+) u on true
+where t.organization = sqlc.arg(organization)::uuid and s.member = any(sqlc.arg(members)::uuid[])
+    and (not sqlc.arg(filtered)::boolean or t.project is not distinct from sqlc.narg(project)::bigint)
+    and t.started >= sqlc.arg(since)::timestamptz and t.started < sqlc.arg(until)::timestamptz
+group by 1, 2, 3
+order by turns desc, 1, 2, 3;
+
 -- name: Spans :many
 select s.member, min(t.started)::timestamptz as first, max(t.started)::timestamptz as last
 from turns t

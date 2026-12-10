@@ -170,3 +170,12 @@ def test_share_waits_while_halted(gateway, log):
     sender.HALT.write_text(sender.fingerprint("token-1"), encoding="utf-8")
     sender.share("token-1", log)
     assert gateway.calls == []
+
+
+def test_requests_name_the_claude_account_when_claude_code_gives_one(gateway, monkeypatch):
+    sender.request("GET", "/v1/config", token="token-1")
+    monkeypatch.setattr(config, "ACCOUNT", "d1e2c07d-8d96-45cb-a3e6-ac01a9a316d4")
+    sender.request("GET", "/v1/config", token="token-1")
+    headers = [{name.lower(): value for name, value in call["headers"].items()} for call in gateway.calls]
+    assert "x-claude-account-uuid" not in headers[0]
+    assert headers[1]["x-claude-account-uuid"] == "d1e2c07d-8d96-45cb-a3e6-ac01a9a316d4"

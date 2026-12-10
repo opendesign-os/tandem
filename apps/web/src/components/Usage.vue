@@ -13,7 +13,7 @@ import { keepPreviousData } from '@tanstack/vue-query'
 import { Link } from '@tanstack/vue-router'
 import { computed, h } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useEfforts, useFigures, useHours, useModels } from '../composables'
+import { useEfforts, useFigures, useHours, useModels, useSources } from '../composables'
 import Sessions from './Sessions.vue'
 
 const props = withDefaults(defineProps<{ range: NonNullable<GetMyReportParams['range']>; member?: string; scope?: string }>(), { member: undefined, scope: undefined })
@@ -30,6 +30,7 @@ const { tiles, figure, labels, titles, partial, label, change, trend, alternate 
 const { mix, costs } = useModels(() => report.value?.models)
 const hours = useHours(report)
 const efforts = useEfforts(() => report.value?.efforts)
+const sources = useSources(() => report.value?.sources)
 
 const { loading, failure, message } = usePanel(report, error)
 const silent = computed(() => !!report.value && report.value.days.every((day) => !day.turns))
@@ -276,7 +277,7 @@ const columns = column.columns([
     </div>
 
     <div class="grid gap-4 lg:grid-cols-3">
-      <Panel class="lg:col-span-2" :title="t('report.folders')" :description="t('report.share')" :loading="loading" :message="message(!folders.length)" lazy>
+      <Panel class="lg:col-span-2 lg:row-span-2" :title="t('report.folders')" :description="t('report.share')" :loading="loading" :message="message(!folders.length)" lazy>
         <Bars :items="folders" :label="label('turns')" :format="formats.integer" :columns="folders.length > 4 ? 2 : 1" />
         <template v-if="folders.length > 1" #footer>
           <Summary :items="summaries.folders" />
@@ -284,6 +285,9 @@ const columns = column.columns([
       </Panel>
       <Panel :title="t('report.efforts')" :description="t('report.levels')" :loading="loading" :message="message(!efforts.length)" lazy>
         <Breakdown :items="efforts" :label="label('turns')" :format="formats.integer" />
+      </Panel>
+      <Panel :title="t('report.sources')" :description="t('report.where')" :loading="loading" :message="message(!sources.length)" lazy>
+        <Breakdown :items="sources" :label="label('turns')" :format="formats.integer" />
       </Panel>
     </div>
 

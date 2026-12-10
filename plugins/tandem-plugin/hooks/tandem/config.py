@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -11,6 +12,10 @@ VERSION = MANIFEST["version"]
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 DATA = Path(os.environ.get("CLAUDE_PLUGIN_DATA") or CLAUDE / "plugins" / "data" / "tandem-plugin-mspbots")
 CACHE = DATA / "config.json"
+CLOUD = os.environ.get("CLAUDE_CODE_REMOTE") == "true"
+ACCOUNT = os.environ.get("CLAUDE_CODE_ACCOUNT_UUID", "").strip().lower()
+ACCOUNT = ACCOUNT if re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", ACCOUNT) else ""
+PLACEHOLDER = "cloud"
 
 
 @dataclass(frozen=True)
@@ -45,6 +50,10 @@ def token() -> str:
         return ""
 
 
+def credential() -> str:
+    return (option("TANDEM_KEY").strip() or PLACEHOLDER) if CLOUD else token()
+
+
 def store(value: str) -> None:
     import keyring
 
@@ -74,9 +83,10 @@ def rules(value: object) -> tuple[dict[str, str], ...]:
 def load() -> Settings:
     server = remote()
     limit = server.get("max_chars")
+    enabled = server.get("content_upload") is True if CLOUD else server.get("content_upload") is not False
     return Settings(
-        token=token(),
-        upload=server.get("content_upload") is not False and option("CONTENT_UPLOAD").lower() != "false",
+        token=credential(),
+        upload=enabled and option("CONTENT_UPLOAD").lower() != "false",
         debug=option("TANDEM_DEBUG").lower() == "true",
         limit=limit if isinstance(limit, int) and limit >= 0 else 0,
         images=server.get("capture_images") is not False,

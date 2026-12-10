@@ -34,17 +34,22 @@ def track(
     extra: list[dict] | None = None,
     final: bool = False,
     wait: float = WAIT,
+    hint: list | None = None,
 ) -> int:
     with progress.locked(session, wait) as acquired:
         if not acquired:
             log.info("locked session=%s, skipped", session[-8:])
             return 0
         record = progress.read(session)
+        hints = record.setdefault("hints", {})
         state = upstream.get_session_state({"stats": record["stats"]}, "stats")
         events: list[dict] = []
         if transcript.is_file():
-            reading = stats.collect(session, transcript, state, final=final)
+            reading = stats.collect(session, transcript, state, final=final, hints=hints)
             events, state = reading.events, reading.state
+            opened = state.open_turn.get("user_row_uuid") if hint and isinstance(state.open_turn, dict) else None
+            if opened:
+                hints.setdefault(str(opened), hint)
             record["client"] = reading.client or record["client"]
             if reading.dropped:
                 log.info("dropped=%d older than 30 days", reading.dropped)
@@ -111,7 +116,7 @@ def start(payload: dict, settings: Settings, log: logging.LoggerAdapter) -> None
     if status == 200:
         config.remember(body)
         settings = config.load()
-    elif status == 401:
+    elif status == 401 and not config.CLOUD:
         background.login(log)
     progress.prune(stats.WINDOW.total_seconds())
     session = str(payload.get("session_id") or "")
@@ -119,12 +124,13 @@ def start(payload: dict, settings: Settings, log: logging.LoggerAdapter) -> None
     if session:
         transcript = Path(str(payload.get("transcript_path") or ""))
         quota -= track(session, transcript, settings, log, quota=quota, extra=[stats.boundary(session, "start", payload)])
-    backfill(settings.token, log)
-    for other in progress.sessions():
-        found = None if other == session else pending(other)
-        if found is not None:
-            transcript, final = found
-            quota -= track(other, transcript, settings, log, quota=quota, final=final, wait=0)
+    if not config.CLOUD:
+        backfill(settings.token, log)
+        for other in progress.sessions():
+            found = None if other == session else pending(other)
+            if found is not None:
+                transcript, final = found
+                quota -= track(other, transcript, settings, log, quota=quota, final=final, wait=0)
     if settings.upload and not sender.halted(settings.token):
         content.resume(log)
     sender.share(settings.token, log)
@@ -135,7 +141,8 @@ def report(payload: dict, settings: Settings, log: logging.LoggerAdapter, *, fin
     if not session or not payload.get("transcript_path"):
         return
     extra = [stats.boundary(session, "end", payload)] if final else []
-    track(session, Path(str(payload["transcript_path"])), settings, log, extra=extra, final=final, wait=LINGER if final else WAIT)
+    hint = None if final else stats.hint(payload)
+    track(session, Path(str(payload["transcript_path"])), settings, log, extra=extra, final=final, wait=LINGER if final else WAIT, hint=hint)
     sender.share(settings.token, log)
 
 

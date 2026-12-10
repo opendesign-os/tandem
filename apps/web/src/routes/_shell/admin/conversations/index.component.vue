@@ -76,7 +76,11 @@ const columns = [
   column.accessor('cost', { header: () => t('figure.cost.label'), cell: ({ getValue }) => formats.currency(getValue()), meta: { align: 'end', from: '4xl' } }),
   column.accessor('content', {
     header: () => t('conversations.content'),
-    cell: ({ getValue }) => h(Badge, { variant: getValue() ? 'green' : 'gray' }, () => t(getValue() ? 'conversations.uploaded' : 'conversations.missing')),
+    cell: ({ row }) =>
+      h('span', { class: 'flex flex-wrap gap-1' }, [
+        h(Badge, { variant: row.original.content ? 'green' : 'gray' }, () => t(row.original.content ? 'conversations.uploaded' : 'conversations.missing')),
+        row.original.runtime === 'cloud' && h(Badge, { variant: 'blue', title: t('conversations.cloud') }, () => t('runtime.cloud')),
+      ]),
     enableSorting: false,
   }),
 ]

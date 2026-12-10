@@ -47,6 +47,7 @@ type Conversation struct {
 	Tokens   int64     `json:"tokens" doc:"Tokens of the visible turns"`
 	Cost     float64   `json:"cost" doc:"Estimated cost of the visible turns in USD"`
 	Content  bool      `json:"content" doc:"Whether the plugin uploaded the conversation; only then has the session a transcript"`
+	Runtime  string    `json:"runtime" enum:"local,cloud" doc:"Where the session ran: local on a computer, or cloud in claude.ai, where the plugin uploads with the organization key and Tandem finds the member through the claude.ai account"`
 }
 
 type Transcript struct {
@@ -55,6 +56,7 @@ type Transcript struct {
 	Name    string  `json:"name" doc:"Name of the member"`
 	Session string  `json:"session" doc:"Session ID"`
 	Folder  *string `json:"folder" nullable:"true" doc:"Last folder of the working directory, null when not recorded"`
+	Runtime string  `json:"runtime" enum:"local,cloud" doc:"Where the session ran: local on a computer, or cloud in claude.ai, where the plugin uploads with the organization key and Tandem finds the member through the claude.ai account"`
 	Turns   []Turn  `json:"turns" doc:"Visible turns in order, empty when the conversation was not uploaded"`
 }
 

@@ -77,27 +77,46 @@ func forward(upstream Upstream, s *services.Services) *gateway {
 	}
 }
 
+func (g *gateway) identify(r *http.Request, user, secret string) (domain.Holder, error) {
+	credential := domain.Credential{Secret: secret, IP: address(r), Agent: r.UserAgent()}
+	if domain.IsKey(secret) {
+		credential.AccountUUID = domain.ParseUUID(user)
+		return g.services.Delegate(r.Context(), credential)
+	}
+	return g.services.Verify(r.Context(), credential)
+}
+
 func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, prefix)
 	if !allowed(r.Method, path) {
 		missing(w, r)
 		return
 	}
-	_, token, ok := r.BasicAuth()
+	user, secret, ok := r.BasicAuth()
 	if !ok {
 		refuse(w, http.StatusUnauthorized, "invalid_token", "Missing token")
 		return
 	}
-	holder, err := g.services.Verify(r.Context(), domain.Credential{Secret: token, IP: address(r), Agent: r.UserAgent()})
-	if errors.Is(err, domain.ErrInvalid) {
-		refuse(w, http.StatusUnauthorized, "invalid_token", "The token is invalid or revoked")
+	holder, err := g.identify(r, user, secret)
+	var denial domain.Denial
+	switch {
+	case errors.Is(err, domain.ErrInvalid):
+		refuse(w, http.StatusUnauthorized, "invalid_token", "The token or key is invalid or revoked")
 		return
-	}
-	if err != nil {
+	case errors.As(err, &denial):
+		refuse(w, http.StatusForbidden, "forbidden", denial.Error())
+		return
+	case errors.Is(err, domain.ErrUnbound):
+		refuse(w, http.StatusForbidden, "unbound_account", err.Error())
+		return
+	case err != nil:
 		fail(w, r, err)
 		return
 	}
 	tag(r.Context(), "token", holder.ID)
+	if holder.Delegated() {
+		tag(r.Context(), "key", holder.Key)
+	}
 	if g.limiter.OnLimit(w, r, holder.ID) {
 		refuse(w, http.StatusTooManyRequests, "rate_limited", "Too many requests")
 		return
@@ -226,6 +245,9 @@ func traits(holder domain.Holder) []*common.KeyValue {
 		{metadata + ".member.external_id", holder.ExternalID},
 		{metadata + ".organization.name", holder.OrganizationName},
 		{metadata + ".organization.external_id", holder.OrganizationExternalID},
+	}
+	if holder.Delegated() {
+		pairs = append(pairs, [2]string{metadata + ".member.credential", "key"}, [2]string{metadata + ".member.account_uuid", holder.AccountUUID})
 	}
 	var attributes []*common.KeyValue
 	for _, pair := range pairs {

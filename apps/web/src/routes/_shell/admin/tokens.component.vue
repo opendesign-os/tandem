@@ -104,6 +104,7 @@ const columns = column.columns([
   column.accessor('created_at', { header: () => t('term.issued'), cell: ({ getValue }) => time(getValue()), meta: { muted: true, from: '5xl' } }),
   column.accessor('seen_at', { header: () => t('term.seen'), cell: ({ getValue }) => time(getValue()) }),
   column.accessor('ip', { id: 'ip', header: 'IP', cell: ({ getValue }) => getValue() ?? '—', enableSorting: false, meta: { muted: true, hidden: true } }),
+  column.accessor('account_uuid', { header: () => t('term.claude'), cell: ({ getValue }) => getValue() ?? '—', enableSorting: false, meta: { muted: true, hidden: true } }),
   column.accessor('plugin_version', { header: () => t('term.version'), cell: ({ getValue }) => getValue() ?? '—', meta: { from: '3xl', facet: (value: string) => value } }),
   column.accessor('client_version', { header: 'Claude Code', cell: ({ getValue }) => getValue() ?? '—', meta: { muted: true, from: '4xl', facet: (value: string) => value } }),
   column.display({ id: 'state', header: () => t('term.status'), cell: ({ row }) => h(TokenState, { token: row.original }), meta: { facet: (value: string) => t(`token.${value}`) } }),

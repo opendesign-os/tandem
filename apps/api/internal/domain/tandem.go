@@ -19,6 +19,7 @@ const (
 	SharesWrite       = "tandem.shares.write"
 	SilencesRead      = "tandem.silences.read"
 	SessionsDelete    = "tandem.sessions.delete"
+	EventsWrite       = "tandem.events.write"
 	Conversations     = "system.conversations.read"
 )
 
@@ -38,6 +39,12 @@ const (
 	RoleMaintainer = "maintainer"
 	RoleAdmin      = "admin"
 	RoleReviewer   = "reviewer"
+	RoleCloud      = "cloud"
+)
+
+const (
+	Runtime      = "runtime"
+	RuntimeCloud = "cloud"
 )
 
 var (
@@ -63,6 +70,7 @@ var tandem = Registry{
 		{SilencesRead, []string{ScopeOrganization, ScopeUnit, ScopeReports}, everyone},
 		{SessionsDelete, []string{ScopeOrganization}, humans},
 		{Conversations, []string{ScopeSystem}, []string{PrincipalKey}},
+		{EventsWrite, []string{ScopeOrganization}, []string{PrincipalKey}},
 	},
 	Issuers:       map[string]string{ConversationsRead: Conversations},
 	Own:           []string{TokensWrite, TokensRevoke, DeletionsWrite, SharesWrite},
@@ -73,6 +81,7 @@ var tandem = Registry{
 		{Slug: RoleMaintainer, Permissions: maintainer},
 		{Slug: RoleAdmin, Permissions: admin},
 		{Slug: RoleReviewer, Permissions: []string{ConversationsRead}},
+		{Slug: RoleCloud, Permissions: []string{EventsWrite}},
 	},
 	Settings: []Setting{
 		{Key: ContentUpload, Category: CategoryPlugin, Type: TypeBool, Default: true, Nodes: []string{ScopeOrganization, ScopeUnit}},
@@ -87,6 +96,9 @@ var tandem = Registry{
 		{Key: "repository", Source: "plugin", Length: 256, Rules: true},
 		{Key: "folder", Source: "plugin", Length: 128, Rules: true},
 		{Key: "project", Source: "plugin", Length: 128},
+		{Key: Runtime, Source: "plugin", Length: 16},
+		{Key: "entrypoint", Source: "plugin", Length: 64},
+		{Key: "origin", Source: "plugin", Length: 64},
 	},
 	Members: Members{
 		Timezone: ReportTimezone,

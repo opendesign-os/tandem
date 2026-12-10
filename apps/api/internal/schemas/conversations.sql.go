@@ -11,7 +11,8 @@ import (
 )
 
 const conversation = `-- name: Conversation :one
-select member from sessions where organization = $1 and id = $2
+select member, case when labels ->> 'runtime' = 'cloud' then 'cloud' else 'local' end::text as runtime
+from sessions where organization = $1 and id = $2
 `
 
 type ConversationParams struct {
@@ -19,11 +20,16 @@ type ConversationParams struct {
 	ID           string `db:"id"`
 }
 
-func (q *Queries) Conversation(ctx context.Context, arg ConversationParams) (string, error) {
+type ConversationRow struct {
+	Member  string `db:"member"`
+	Runtime string `db:"runtime"`
+}
+
+func (q *Queries) Conversation(ctx context.Context, arg ConversationParams) (ConversationRow, error) {
 	row := q.db.QueryRow(ctx, conversation, arg.Organization, arg.ID)
-	var member string
-	err := row.Scan(&member)
-	return member, err
+	var i ConversationRow
+	err := row.Scan(&i.Member, &i.Runtime)
+	return i, err
 }
 
 const conversationFacets = `-- name: ConversationFacets :many
@@ -92,6 +98,7 @@ func (q *Queries) ConversationFacets(ctx context.Context, arg ConversationFacets
 
 const conversations = `-- name: Conversations :many
 select s.id, s.member, m.name, m.email, coalesce(s.labels ->> 'folder', '')::text as folder, s.content,
+    case when s.labels ->> 'runtime' = 'cloud' then 'cloud' else 'local' end::text as runtime,
     min(t.started)::timestamptz as started,
     greatest(max(t.started), coalesce(s.ended, max(t.started)))::timestamptz as ended,
     count(distinct t.number) as turns,
@@ -151,6 +158,7 @@ type ConversationsRow struct {
 	Email    string    `db:"email"`
 	Folder   string    `db:"folder"`
 	Content  bool      `db:"content"`
+	Runtime  string    `db:"runtime"`
 	Started  time.Time `db:"started"`
 	Ended    time.Time `db:"ended"`
 	Turns    int64     `db:"turns"`
@@ -188,6 +196,7 @@ func (q *Queries) Conversations(ctx context.Context, arg ConversationsParams) ([
 			&i.Email,
 			&i.Folder,
 			&i.Content,
+			&i.Runtime,
 			&i.Started,
 			&i.Ended,
 			&i.Turns,

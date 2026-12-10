@@ -6,7 +6,7 @@ allowed-tools: Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File *uv.
 
 # Find an earlier conversation
 
-Run the commands below through the plugin's launcher for this computer, which finds uv and runs the script with it: on Windows replace `<launcher>` with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill base directory>/../../hooks/uv.ps1"`, on macOS with `/bin/sh "<skill base directory>/../../hooks/uv.sh"`.
+Run the commands below through the plugin's launcher for this computer, which finds uv and runs the script with it: on Windows replace `<launcher>` with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill base directory>/../../hooks/uv.ps1"`, on macOS and Linux with `/bin/sh "<skill base directory>/../../hooks/uv.sh"`.
 
 1. Turn the request into 1–3 keywords and, if the user gives one, a date range. Keywords of 3 or more characters match best.
 2. Run:

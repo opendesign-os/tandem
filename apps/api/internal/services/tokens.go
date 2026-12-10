@@ -45,7 +45,83 @@ func (s *Services) Verify(ctx context.Context, credential domain.Credential) (do
 	s.touch(ctx, holder.ID, credential.IP, func(ctx context.Context, address *netip.Addr) error {
 		return s.store.TouchToken(ctx, schemas.TouchTokenParams{ID: holder.ID, IP: address, Plugin: optional(versions.Plugin), Client: optional(versions.Client)})
 	})
+	if credential.AccountUUID != "" {
+		s.link(ctx, holder, credential.AccountUUID)
+	}
 	return holder, nil
+}
+
+func (s *Services) Delegate(ctx context.Context, credential domain.Credential) (domain.Holder, error) {
+	key, err := s.Authenticate(ctx, credential)
+	if err != nil {
+		return domain.Holder{}, err
+	}
+	if err := s.can(ctx, key, domain.EventsWrite, domain.Target{}); err != nil {
+		return domain.Holder{}, err
+	}
+	if credential.AccountUUID == "" {
+		return domain.Holder{}, domain.Reason{Kind: domain.ErrUnbound, Message: "Send the UUID of the claude.ai account in the X-Claude-Account-UUID header"}
+	}
+	index := key.ID + ":" + credential.AccountUUID
+	holder, cached := s.holders.Get(index)
+	if !cached {
+		row, err := s.store.Linked(ctx, schemas.LinkedParams{Organization: key.Organization, AccountUUID: credential.AccountUUID})
+		switch {
+		case repositories.Missing(err):
+		case err != nil:
+			return domain.Holder{}, fmt.Errorf("find the member of the account: %w", err)
+		default:
+			holder = domain.Holder{
+				ID:                     row.ID,
+				Organization:           row.Organization,
+				OrganizationName:       row.OrganizationName,
+				OrganizationExternalID: plain(row.OrganizationExternalID),
+				Member:                 row.Member,
+				Email:                  row.Email,
+				Name:                   row.Name,
+				ExternalID:             plain(row.ExternalID),
+				Path:                   plain(row.Path),
+				Key:                    key.ID,
+				AccountUUID:            credential.AccountUUID,
+			}
+		}
+		s.holders.Add(index, holder)
+	}
+	if holder.ID == "" {
+		return domain.Holder{}, domain.Reason{Kind: domain.ErrUnbound, Message: "The claude.ai account is not linked to an active member: run /tandem-login once in a session signed in with it"}
+	}
+	s.touch(ctx, holder.ID, credential.IP, func(ctx context.Context, _ *netip.Addr) error {
+		return s.store.SeeToken(ctx, holder.ID)
+	})
+	return holder, nil
+}
+
+func (s *Services) link(ctx context.Context, holder domain.Holder, account string) {
+	if linked, cached := s.linked.Get(holder.ID); cached && linked == account {
+		return
+	}
+	err := s.store.Transact(ctx, func(q schemas.Querier) error {
+		changed, err := q.Link(ctx, schemas.LinkParams{ID: holder.ID, AccountUUID: account})
+		if err != nil {
+			return err
+		}
+		if changed > 0 {
+			return record(ctx, q, audit{organization: holder.Organization, actor: holder, action: "tandem.tokens.link", kind: "token", target: holder.ID, details: map[string]string{"account_uuid": account}})
+		}
+		claimant, err := q.Claimant(ctx, schemas.ClaimantParams{Organization: holder.Organization, AccountUUID: account, Member: holder.Member})
+		if repositories.Missing(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return record(ctx, q, audit{organization: holder.Organization, actor: holder, action: "tandem.tokens.conflict", kind: "token", target: holder.ID, details: map[string]string{"account_uuid": account, "claimant": claimant}})
+	})
+	if err != nil {
+		s.log.WarnContext(ctx, "account not linked", "token", holder.ID, "error", err)
+		return
+	}
+	s.linked.Add(holder.ID, account)
 }
 
 func (s *Services) MyTokens(ctx context.Context, viewer domain.Viewer, in models.TokensInput) (models.Page[models.Token], error) {
@@ -137,17 +213,18 @@ func (s *Services) tokens(ctx context.Context, filter schemas.TokensParams) ([]m
 	list := make([]models.Token, 0, len(rows))
 	for _, row := range rows {
 		token := models.Token{
-			ID:      row.ID,
-			Member:  row.Member,
-			Email:   row.Email,
-			Name:    row.Name,
-			Unit:    slugs(tree, row.Unit),
-			Hint:    row.Hint,
-			Created: row.Created,
-			Seen:    row.Seen,
-			Plugin:  row.Plugin,
-			Client:  row.Client,
-			Revoked: row.Revoked,
+			ID:          row.ID,
+			Member:      row.Member,
+			Email:       row.Email,
+			Name:        row.Name,
+			Unit:        slugs(tree, row.Unit),
+			Hint:        row.Hint,
+			Created:     row.Created,
+			Seen:        row.Seen,
+			Plugin:      row.Plugin,
+			Client:      row.Client,
+			AccountUUID: row.AccountUUID,
+			Revoked:     row.Revoked,
 		}
 		if row.IP != nil {
 			token.IP = optional(row.IP.String())
@@ -214,5 +291,6 @@ var tokenCatalog = catalog[models.Token]{
 		func(t models.Token) string { return t.Email },
 		func(t models.Token) string { return t.Hint },
 		func(t models.Token) string { return plain(t.IP) },
+		func(t models.Token) string { return plain(t.AccountUUID) },
 	},
 }

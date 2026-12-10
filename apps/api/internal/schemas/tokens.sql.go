@@ -11,6 +11,26 @@ import (
 	"time"
 )
 
+const claimant = `-- name: Claimant :one
+select member from tokens
+where organization = $1::uuid and account_uuid = $2::uuid
+    and member <> $3::uuid and revoked is null
+limit 1
+`
+
+type ClaimantParams struct {
+	Organization string `db:"organization"`
+	AccountUUID  string `db:"account_uuid"`
+	Member       string `db:"member"`
+}
+
+func (q *Queries) Claimant(ctx context.Context, arg ClaimantParams) (string, error) {
+	row := q.db.QueryRow(ctx, claimant, arg.Organization, arg.AccountUUID, arg.Member)
+	var member string
+	err := row.Scan(&member)
+	return member, err
+}
+
 const createToken = `-- name: CreateToken :one
 insert into tokens (organization, member, hash, hint) values ($1, $2, $3, $4) returning id
 `
@@ -59,6 +79,75 @@ type HolderRow struct {
 func (q *Queries) Holder(ctx context.Context, hash []byte) (HolderRow, error) {
 	row := q.db.QueryRow(ctx, holder, hash)
 	var i HolderRow
+	err := row.Scan(
+		&i.ID,
+		&i.Organization,
+		&i.OrganizationName,
+		&i.OrganizationExternalID,
+		&i.Member,
+		&i.Email,
+		&i.Name,
+		&i.ExternalID,
+		&i.Path,
+	)
+	return i, err
+}
+
+const link = `-- name: Link :execrows
+update tokens t set account_uuid = $1::uuid
+where t.id = $2::uuid and t.account_uuid is distinct from $1::uuid
+    and not exists (
+        select 1 from tokens o
+        where o.organization = t.organization and o.account_uuid = $1::uuid and o.member <> t.member and o.revoked is null
+    )
+`
+
+type LinkParams struct {
+	AccountUUID string `db:"account_uuid"`
+	ID          string `db:"id"`
+}
+
+func (q *Queries) Link(ctx context.Context, arg LinkParams) (int64, error) {
+	result, err := q.db.Exec(ctx, link, arg.AccountUUID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const linked = `-- name: Linked :one
+select t.id, t.organization, o.name as organization_name, o.external_id as organization_external_id,
+    t.member, m.email, m.name, m.external_id, u.path
+from tokens t
+join members m on m.id = t.member
+join organizations o on o.id = t.organization
+left join units u on u.id = m.unit
+where t.organization = $1::uuid and t.account_uuid = $2::uuid
+    and t.revoked is null and m.status = 'active' and o.active
+order by t.seen desc nulls last, t.created desc
+limit 1
+`
+
+type LinkedParams struct {
+	Organization string `db:"organization"`
+	AccountUUID  string `db:"account_uuid"`
+}
+
+type LinkedRow struct {
+	ID                     string  `db:"id"`
+	Organization           string  `db:"organization"`
+	OrganizationName       string  `db:"organization_name"`
+	OrganizationExternalID *string `db:"organization_external_id"`
+	Member                 string  `db:"member"`
+	Email                  string  `db:"email"`
+	Name                   string  `db:"name"`
+	ExternalID             *string `db:"external_id"`
+	Path                   *string `db:"path"`
+}
+
+func (q *Queries) Linked(ctx context.Context, arg LinkedParams) (LinkedRow, error) {
+	row := q.db.QueryRow(ctx, linked, arg.Organization, arg.AccountUUID)
+	var i LinkedRow
 	err := row.Scan(
 		&i.ID,
 		&i.Organization,
@@ -184,8 +273,17 @@ func (q *Queries) RevokeTokens(ctx context.Context, arg RevokeTokensParams) ([][
 	return items, nil
 }
 
+const seeToken = `-- name: SeeToken :exec
+update tokens set seen = now() where id = $1
+`
+
+func (q *Queries) SeeToken(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, seeToken, id)
+	return err
+}
+
 const tokens = `-- name: Tokens :many
-select t.id, t.member, m.email, m.name, m.unit, u.path, t.hint, t.created, t.seen, t.ip, t.plugin, t.client, t.revoked, t.hash
+select t.id, t.member, m.email, m.name, m.unit, u.path, t.hint, t.created, t.seen, t.ip, t.plugin, t.client, t.account_uuid, t.revoked, t.hash
 from tokens t
 join members m on m.id = t.member
 left join units u on u.id = m.unit
@@ -206,20 +304,21 @@ type TokensParams struct {
 }
 
 type TokensRow struct {
-	ID      string      `db:"id"`
-	Member  string      `db:"member"`
-	Email   string      `db:"email"`
-	Name    string      `db:"name"`
-	Unit    *int64      `db:"unit"`
-	Path    *string     `db:"path"`
-	Hint    string      `db:"hint"`
-	Created time.Time   `db:"created"`
-	Seen    *time.Time  `db:"seen"`
-	IP      *netip.Addr `db:"ip"`
-	Plugin  *string     `db:"plugin"`
-	Client  *string     `db:"client"`
-	Revoked *time.Time  `db:"revoked"`
-	Hash    []byte      `db:"hash"`
+	ID          string      `db:"id"`
+	Member      string      `db:"member"`
+	Email       string      `db:"email"`
+	Name        string      `db:"name"`
+	Unit        *int64      `db:"unit"`
+	Path        *string     `db:"path"`
+	Hint        string      `db:"hint"`
+	Created     time.Time   `db:"created"`
+	Seen        *time.Time  `db:"seen"`
+	IP          *netip.Addr `db:"ip"`
+	Plugin      *string     `db:"plugin"`
+	Client      *string     `db:"client"`
+	AccountUUID *string     `db:"account_uuid"`
+	Revoked     *time.Time  `db:"revoked"`
+	Hash        []byte      `db:"hash"`
 }
 
 func (q *Queries) Tokens(ctx context.Context, arg TokensParams) ([]TokensRow, error) {
@@ -251,6 +350,7 @@ func (q *Queries) Tokens(ctx context.Context, arg TokensParams) ([]TokensRow, er
 			&i.IP,
 			&i.Plugin,
 			&i.Client,
+			&i.AccountUUID,
 			&i.Revoked,
 			&i.Hash,
 		); err != nil {

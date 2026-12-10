@@ -28,10 +28,11 @@ type Querier interface {
 	ChangeMemberSources(ctx context.Context, arg ChangeMemberSourcesParams) (int64, error)
 	ChangeMembershipSources(ctx context.Context, arg ChangeMembershipSourcesParams) (int64, error)
 	ClaimReattribution(ctx context.Context, organization string) (int64, error)
+	Claimant(ctx context.Context, arg ClaimantParams) (string, error)
 	ClearRules(ctx context.Context, arg ClearRulesParams) (int64, error)
 	ClearSilences(ctx context.Context, arg ClearSilencesParams) error
 	Consumption(ctx context.Context, bounds []time.Time) ([]ConsumptionRow, error)
-	Conversation(ctx context.Context, arg ConversationParams) (string, error)
+	Conversation(ctx context.Context, arg ConversationParams) (ConversationRow, error)
 	ConversationFacets(ctx context.Context, arg ConversationFacetsParams) ([]ConversationFacetsRow, error)
 	Conversations(ctx context.Context, arg ConversationsParams) ([]ConversationsRow, error)
 	Costs(ctx context.Context, arg CostsParams) ([]Usage, error)
@@ -105,6 +106,8 @@ type Querier interface {
 	Keys(ctx context.Context, arg KeysParams) ([]KeysRow, error)
 	LabelTotals(ctx context.Context, arg LabelTotalsParams) ([]LabelTotalsRow, error)
 	Lengths(ctx context.Context, arg LengthsParams) ([]int64, error)
+	Link(ctx context.Context, arg LinkParams) (int64, error)
+	Linked(ctx context.Context, arg LinkedParams) (LinkedRow, error)
 	Lock(ctx context.Context, key int64) (bool, error)
 	MarkContent(ctx context.Context, arg MarkContentParams) error
 	Member(ctx context.Context, arg MemberParams) (MemberRow, error)
@@ -165,6 +168,7 @@ type Querier interface {
 	SaveSession(ctx context.Context, arg SaveSessionParams) (int64, error)
 	SaveShare(ctx context.Context, arg SaveShareParams) (string, error)
 	SaveSilence(ctx context.Context, arg SaveSilenceParams) error
+	SeeToken(ctx context.Context, id string) error
 	SessionLabels(ctx context.Context, arg SessionLabelsParams) ([]SessionLabelsRow, error)
 	SetCosts(ctx context.Context, arg SetCostsParams) (int64, error)
 	SetSetting(ctx context.Context, arg SetSettingParams) error
@@ -172,6 +176,7 @@ type Querier interface {
 	Shares(ctx context.Context, arg SharesParams) ([]SharesRow, error)
 	Silences(ctx context.Context, arg SilencesParams) ([]SilencesRow, error)
 	Slugs(ctx context.Context, arg SlugsParams) ([]string, error)
+	Sources(ctx context.Context, arg SourcesParams) ([]SourcesRow, error)
 	Spans(ctx context.Context, arg SpansParams) ([]SpansRow, error)
 	Spent(ctx context.Context, arg SpentParams) ([]SpentRow, error)
 	Tallies(ctx context.Context, arg TalliesParams) ([]TalliesRow, error)

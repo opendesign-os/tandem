@@ -221,6 +221,15 @@
     | `TANDEM_LOGIN_URL` | `https://agent.mspbots.ai/apps/tandem` |
     | `TANDEM_URL` | 不填（插件默认 `https://tandem.mspbots.ai`） |
 
+    claude.ai 上的 Claude Code 云端会话、Cowork 和聊天不读托管设置，另外这样下发（说明见[端侧层.md](docs/layers/端侧层.md#claudeai-上的插件)）：
+
+    1. 以组织管理员进入组织 → 管理后台 → API key → 新建组织级 key，角色选“claude.ai 上报”（`cloud`），有效期最长 365 天 → 复制 key（只显示一次）。
+    2. 在公司私有插件仓库 MSPbotsAI-plugins-official 里，把 `plugins/tandem-plugin/.claude-plugin/plugin.json` 的 `TANDEM_KEY` 默认值填成这把 key，提高插件版本号后合并到 `main`。仓库要保持私有，key 不能放进公开的 Tandem 仓库。
+    3. claude.ai → Organization settings → Plugins & skills：同步这个私有仓库，启用 `tandem-plugin`，设为 Required。
+    4. Claude Code 云端会话：员工的云端环境 → 网络设置把 `tandem.mspbots.ai` 加进允许列表；不要给它加 network secret，代理会用 secret 换掉插件带的 key。Cowork 和聊天走组织的出站允许列表，`*.mspbots.ai` 已在里面。
+    5. 员工在电脑上 Desktop 的 Code 标签页登录过插件就自动关联了 claude.ai 账号；只用 claude.ai 的员工在聊天里运行一次 `/tandem-login`。
+    6. key 到期前重复第 1、2 步换新的，插件同步到 claude.ai 后再在管理后台吊销旧 key。
+
 26. OIDC 登录（开放成员直接登录时才需要）：身份提供方登记 Web 应用，回调地址 `https://tandem.mspbots.ai/api/auth/callback`，scope `openid email profile`；应用 → Environment 加 `OIDC_ISSUER`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET`（身份提供方提供）→ Save → General → Deploy。
 
 27. 模型价格（缺价格时）：常见的 Claude 模型也没有价格时，先请 SRE 看 Langfuse worker 的启动日志：worker 早于 Langfuse 的数据库迁移完成启动时，导入内置价格会失败（日志里是 `Error upserting default model prices`，Langfuse 4.91.0，2026-12-05 实测），重启 worker 后导入，Tandem 10 分钟内自动补上费用。确实缺价格的模型：Langfuse → 项目 → Settings → Models：新增模型，match pattern 匹配“系统 → 模型价格”页上列出的模型 ID，填价格；Tandem 10 分钟内同步价格表，自动补上这些模型之前没有费用的用量，不用重算。改了已有模型的价格、要用于已入库的数据时：10 分钟后 Tandem → 系统 → 模型价格 → 按新价格重算 → 选开始和结束日期。

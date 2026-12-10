@@ -13,7 +13,7 @@ sql:
         emit_pointers_for_null_types: true
         emit_enum_valid_method: true
         omit_unused_structs: true
-        initialisms: [id, ip, url]
+        initialisms: [id, ip, url, uuid]
         overrides:
           - db_type: uuid
             go_type: string

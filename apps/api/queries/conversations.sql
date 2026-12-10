@@ -1,5 +1,6 @@
 -- name: Conversations :many
 select s.id, s.member, m.name, m.email, coalesce(s.labels ->> 'folder', '')::text as folder, s.content,
+    case when s.labels ->> 'runtime' = 'cloud' then 'cloud' else 'local' end::text as runtime,
     min(t.started)::timestamptz as started,
     greatest(max(t.started), coalesce(s.ended, max(t.started)))::timestamptz as ended,
     count(distinct t.number) as turns,
@@ -71,7 +72,8 @@ where s.organization = sqlc.arg(organization)::uuid
 group by p.slug;
 
 -- name: Conversation :one
-select member from sessions where organization = $1 and id = $2;
+select member, case when labels ->> 'runtime' = 'cloud' then 'cloud' else 'local' end::text as runtime
+from sessions where organization = $1 and id = $2;
 
 -- name: MarkContent :exec
 update sessions set content = true

@@ -22,7 +22,7 @@ def prepare(settings: config.Settings) -> None:
         os.environ.pop(name, None)
     os.environ.update(
         LANGFUSE_BASE_URL=f"{config.GATEWAY}/lf",
-        LANGFUSE_PUBLIC_KEY="tandem",
+        LANGFUSE_PUBLIC_KEY=config.ACCOUNT if config.CLOUD and config.ACCOUNT else "tandem",
         LANGFUSE_SECRET_KEY=settings.token,
         CC_LANGFUSE_MAX_CHARS=str(settings.limit or sys.maxsize),
         CC_LANGFUSE_CAPTURE_IMAGES="true" if settings.images else "false",

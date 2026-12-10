@@ -88,3 +88,32 @@ def test_exclusions_come_from_the_server(data):
     assert config.load().exclusions == ({"repository": "github.com/acme/*"}, {})
     config.remember({"exclusions": "all"})
     assert config.load().exclusions == ()
+
+
+def test_cloud_sessions_use_the_organization_key(data, monkeypatch):
+    config.store("token-1")
+    monkeypatch.setattr(config, "CLOUD", True)
+    assert config.load().token == config.PLACEHOLDER
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_TANDEM_KEY", " key-1 ")
+    assert config.load().token == "key-1"
+    monkeypatch.setattr(config, "CLOUD", False)
+    assert config.load().token == "token-1"
+
+
+def test_cloud_sessions_upload_content_only_when_tandem_turns_it_on(data, monkeypatch):
+    monkeypatch.setattr(config, "CLOUD", True)
+    assert config.load().upload is False
+    config.remember({"content_upload": True})
+    assert config.load().upload is True
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_CONTENT_UPLOAD", "false")
+    assert config.load().upload is False
+
+
+def test_only_a_uuid_counts_as_the_claude_account(monkeypatch):
+    for value, expected in (("D1E2C07D-8D96-45CB-A3E6-AC01A9A316D4 ", "d1e2c07d-8d96-45cb-a3e6-ac01a9a316d4"), ("not-a-uuid", ""), ("", "")):
+        monkeypatch.setenv("CLAUDE_CODE_ACCOUNT_UUID", value)
+        try:
+            assert importlib.reload(config).ACCOUNT == expected
+        finally:
+            monkeypatch.undo()
+            importlib.reload(config)

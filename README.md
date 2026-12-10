@@ -20,11 +20,17 @@ Tandem 自带一套通用的组织与权限系统，一套部署服务多个组�
 
 ## 范围
 
-覆盖 Windows 和 macOS 电脑上用公司 claude.ai 账号登录的 Claude Code：命令行、VS Code 和 JetBrains 插件、Desktop 的 Code 模式。插件经 claude.ai 的托管设置统一下发。不在范围内：
+覆盖用公司 claude.ai 账号使用的 Claude Code，本机和云端分开统计：
+
+- 本机：Windows 和 macOS 电脑上的命令行、VS Code 和 JetBrains 插件、Desktop 的 Code 模式。插件经 claude.ai 的托管设置统一下发，统计和对话都上报。
+- 云端：claude.ai 上的 Claude Code 云端会话、Cowork 和聊天。Team 组织里聊天和 Cowork 已经合一，都在 Anthropic 的云端环境里运行。插件经 claude.ai 的组织插件从公司的私有插件仓库同步，统计和对话都上报（对话按组织的开关），见[claude.ai 云端](#claudeai-云端)。
+
+不在范围内：
 
 - Linux 电脑；
 - 用 Console API key 登录的 Claude Code：收不到 claude.ai 的托管设置；
-- claude.ai 网页，Claude Desktop 的 Chat 和 Cowork 模式：这几处的插件取自 claude.ai 账号，不读 Claude Code 的托管设置，装不上本插件（2026-12-04 查阅）；
+- Cowork 不运行 hook 的那种运行模式：这部分用量统计不到，见[claude.ai 云端](#claudeai-云端)；
+- claude.ai 上还没有关联到成员的账号：它的统计不入库；
 - 桌面客户端、额度百分比（见[额度百分比](#额度百分比)）；
 - Langfuse 的部署和运维：由 SRE 负责；
 - 统计库所在的 Postgres 的部署、运维和备份：用外部的实例，由它的维护方负责，Tandem 只用其中的 `tandem` schema；
@@ -146,14 +152,14 @@ Tandem 自带一套通用的组织与权限系统，一套部署服务多个组�
 | 13 | 本机命令在员工当前会话里以 skill 方式运行，重活交给本机脚本 | 不另起进程，用量自然计入统计 | [端侧层.md](docs/layers/端侧层.md#本机命令) |
 | 14 | 费用按 API 标价估算，入库时算出；入库时还没有价格的用量（价格表还没取到，或模型还没有价格），每次同步价格表后自动补上；价格来自 Langfuse 的模型价格表，Tandem 不另存价格 | 官方的用量和账单数据延迟 4–24 小时，报表要在使用后 20 分钟内看到数据；Langfuse 随版本内置各家模型的价格，缺的在 Langfuse 里补自定义模型，Tandem 和 Langfuse 用同一份价格；api 刚启动、Langfuse 暂时不可用或新模型还没有价格时入库的用量，不会一直按 0 计入费用 | [服务层.md](docs/layers/服务层.md#费用估算prices) |
 | 15 | 不做额度百分比 | 要读取员工本机的登录凭据、调用非公开接口，安全上不可取；Team 席位没有官方渠道 | [额度百分比](#额度百分比) |
-| 16 | 插件经 claude.ai 的服务端托管设置（Managed settings）下发：`extraKnownMarketplaces` 登记本仓库的插件市场 mspbots，`enabledPlugins` 启用 `tandem-plugin@mspbots`，`pluginConfigs` 预填 `TANDEM_LOGIN_URL`；不用 Plugins & skills 的组织同步 | 在 claude.ai 后台设一次就下发到全员，不用动每台电脑，员工关不掉；组织同步只支持私有或内部仓库，本仓库是公开的，而且它同步的插件是 `tandem-plugin@synced`，和插件约定的 `tandem-plugin@mspbots` 对不上（2026-12-04 查阅）；插件装好后自动打开登录页，员工登录一次就绑定身份 | [端侧层.md](docs/layers/端侧层.md#组织下发)；步骤见[插件 README](plugins/tandem-plugin/README.md#rolling-out-to-the-organization) |
+| 16 | 电脑上的插件经 claude.ai 的服务端托管设置（Managed settings）下发：`extraKnownMarketplaces` 登记本仓库的插件市场 mspbots，`enabledPlugins` 启用 `tandem-plugin@mspbots`，`pluginConfigs` 预填 `TANDEM_LOGIN_URL`。claude.ai 上的插件经 Plugins & skills 的组织同步下发，同步的是公司私有插件仓库 MSPbotsAI-plugins-official 里的那份副本 | 托管设置在 claude.ai 后台设一次就下发到全员电脑，不用动每台电脑，员工关不掉；插件装好后自动打开登录页，员工登录一次就绑定身份。云端会话、Cowork 和聊天不读托管设置，只装组织同步的插件。组织同步只支持私有或内部仓库，本仓库是公开的，所以同步公司私有仓库里的副本。同步来的插件是 `tandem-plugin@synced`，skill 脚本的回退数据目录和 hook 的不一样；云端只有 `/tandem-login` 用到 skill 脚本，它的文件自成一套，不受影响（2026-12-10 查阅）。【需实测】同一台电脑上两份都装了时，hook 是否只跑一份 | [端侧层.md](docs/layers/端侧层.md#组织下发)；步骤见[插件 README](plugins/tandem-plugin/README.md#rolling-out-to-the-organization) |
 | 17 | 用 Dokploy 部署：从仓库按 `apps/api/Dockerfile` 构建一个镜像，在 Dokploy 管理的 Swarm 集群里运行一个副本，合并到 `main` 后自动构建部署；多节点时配镜像仓库，或把 api 限定在构建镜像的节点上；Postgres、Langfuse 和身份提供方都用外部的，统计库只用一个 `tandem` schema，schema 由运维手动建，api 不建 schema、只迁移表；本地用 `deploy/compose.yaml` 一键启动 | 部署环境已有 Dokploy 集群，构建、发布、域名和证书都由它管；Tandem 不运维数据库，只要一个 schema 和对它有权限的账号；部署步骤单独写在 [DEPLOY.md](DEPLOY.md) | [基础设施层.md](docs/layers/基础设施层.md) |
 | 18 | 文档：总文档一份 + 每层一份；图片只存 SVG | 便于整体阅读；SVG 体积小、可改文字、能看 diff | [AGENTS.md](AGENTS.md#文档规范) |
 | 19 | 组织与权限做成通用的系统：不含 Tandem 的业务，Tandem 只在注册表里声明资源、权限、角色、开关和标签，业务只调用 can（能不能）和 scope（能对哪些）两个判断 | 新增组织形态、资源、权限、角色、范围类型、开关、标签或身份源都不改表结构和判断逻辑；判断只有两个入口，接口、列表和报表的结果一致（参照 Zanzibar 和 OpenFGA 的 Check、ListObjects） | [组织与权限.md](docs/layers/组织与权限.md) |
 | 20 | api 用 Go 实现，按仓库统一的服务目录结构分层；接口用 huma 登记在标准库的 ServeMux 上；统计库的表结构用 goose 的 SQL 迁移，查询用 sqlc 生成；用 Langfuse 项目的 API key 访问 Langfuse，读对话用 v2 观测接口 | 编译成一个静态二进制，镜像小、启动快；标准库自带 HTTP 服务、反向代理和跨站请求保护，huma 从 models 和路由登记生成契约；表结构只有一份，查询和表对不上时生成代码就会报错；Langfuse v4 起旧的读取接口已弃用 | [apps/api/README.md](apps/api/README.md) |
 | 21 | 接口契约只有一份：api 从代码生成 `docs/openapi.json`，web 的 `models`、`queries` 用 Orval（8.51）从契约生成：`models` 是 zod 模型和由它推出的类型，和 api 的 `models` 是同一份数据模型；`queries` 是请求函数和 TanStack Vue Query 的代码 | 前后端的字段和类型不会对不上，接口改了重新生成即可；数据模型和调用接口的代码分开，依赖只有 queries 到 models 一个方向；Orval 不依赖 TypeScript 编译器，能和 TypeScript 7 一起用 | [AGENTS.md](AGENTS.md#目录结构) |
 | 22 | Tandem 自带组织和成员，数据按组织隔离；网站登录可以对接一个 OIDC 身份提供方（授权码加 PKCE），三个环境变量要么都配、要么都不配：配了时身份就是 ID token 里验证过的邮箱（转小写），不做 claim 映射，不存用户表，成员关系决定能进哪些组织；不配时网站只开放系统管理员登录，成员从外部应用进入，登录页按 `GET /api/auth/methods` 显示开放的登录方式；成员由 Tandem 生成的成员 id 标识，邮箱只是成员的属性，授权主体、经理、审计的操作人和对象、接口路径和 Langfuse 的用户标识都用成员 id；另有一个内置的系统管理员，用部署时设置的密码登录 | 一套部署服务多个组织，一个身份提供方覆盖所有人，配置只有三个环境变量；只从上层应用进入时不需要身份提供方；停用一个人在身份提供方或停用成员即可；成员改邮箱不影响授权、审计和对话；不依赖别的平台的账号体系；系统管理员不依赖身份提供方，身份提供方出问题时也能管理（参照 Bifrost 网关的做法：环境变量给的管理员密码，加 OIDC 单点登录；2026-12-03 查阅） | [服务层.md](docs/layers/服务层.md#登录auth) |
-| 23 | 外部应用和身份提供方用 API key 接入，API key 分系统级、组织级、用户级，带注册表里的权限：只能创建低一级的 key，权限只收窄；组织级 key 按角色签发，在整个组织上生效；用户级 key 代表这个人，取他的权限和 key 的权限的交集，系统级 key 能给任何组织的在职成员签发；组织级和用户级一定有有效期，最长 365 天；组织级 key 按角色签发（只带 `iam.scim` 或 `iam.links.write` 的 key 用预置角色 `scim`、`login`）；只有带 `system.conversations.read` 的系统级 key 签发的 key 能带看对话的权限；网站接口 `/api/*` 也认组织级和用户级 key，系统级 key 签发的用户级 key 视同成员本人的会话，外部应用不另做令牌交换；成员停用时吊销他的令牌和 key，别的 key 签发的 key 过期或吊销后由定时任务删除 | 外部应用只拿到需要的权限，和网站用同一套权限判断；外部应用自己维护“以某人或某角色进入”，Tandem 只签发 key 和按 key 鉴权；泄露的影响限定在一个组织或一个人；key 带级别前缀和校验位，格式错误不用查数据库就能拒绝 | [组织与权限.md](docs/layers/组织与权限.md#api-key) |
+| 23 | 外部应用和身份提供方用 API key 接入，API key 分系统级、组织级、用户级，带注册表里的权限：只能创建低一级的 key，权限只收窄；组织级 key 按角色签发，在整个组织上生效；用户级 key 代表这个人，取他的权限和 key 的权限的交集，系统级 key 能给任何组织的在职成员签发；组织级和用户级一定有有效期，最长 365 天；组织级 key 按角色签发（只带 `iam.scim`、`iam.links.write` 或 `tandem.events.write` 的 key 分别用预置角色 `scim`、`login`、`cloud`）；只有带 `system.conversations.read` 的系统级 key 签发的 key 能带看对话的权限；网站接口 `/api/*` 也认组织级和用户级 key，系统级 key 签发的用户级 key 视同成员本人的会话，外部应用不另做令牌交换；成员停用时吊销他的令牌和 key，别的 key 签发的 key 过期或吊销后由定时任务删除 | 外部应用只拿到需要的权限，和网站用同一套权限判断；外部应用自己维护“以某人或某角色进入”，Tandem 只签发 key 和按 key 鉴权；泄露的影响限定在一个组织或一个人；key 带级别前缀和校验位，格式错误不用查数据库就能拒绝 | [组织与权限.md](docs/layers/组织与权限.md#api-key) |
 | 24 | 外部应用用一次性登录链接把员工带进 Tandem：只能用一次，60 秒内有效，会话只在链接的组织里 | 员工在外部应用里点一下就进来，不用再登录一次；外部应用出不了自己的组织 | [服务层.md](docs/layers/服务层.md#一次性登录链接) |
 | 25 | 定时任务在 api 进程里运行（robfig/cron v3），用 Postgres 的 advisory lock 保证每个任务只由一个 api 进程执行 | 部署只有一个 api 服务；任务直接调用服务层，不需要对外的接口和额外的密钥 | [服务层.md](docs/layers/服务层.md#定时任务tasks) |
 | 26 | Tandem 不带反向代理：域名、TLS 和对公网的入口由部署环境提供（生产是公司统一的前端代理加 Dokploy 自带的 Traefik），api 只在 39300 端口提供 HTTP，并对所有请求检查 10 MB 的请求体上限 | 部署环境本来就有自己的入口和证书管理；Tandem 只交付一个 api 镜像 | [基础设施层.md](docs/layers/基础设施层.md#部署环境的反向代理) |
@@ -172,11 +178,13 @@ Tandem 自带一套通用的组织与权限系统，一套部署服务多个组�
 | 39 | 系统管理员可以设置上报排除：按组织、仓库、文件夹、项目或成员邮箱排除一部分会话，命中的统计和对话由插件在本机、api 在入库和转发时丢弃，不上报、不入库；只影响之后的上报，增删记入审计，成员能看到对自己生效的排除项 | 有些仓库、项目或人员（如客户的保密项目）的数据不应采集，在源头不采集比事后删除更彻底；只有系统管理员能改，排除项公开、有审计，员工看得到，不是隐蔽的例外；插件和 api 两道检查，插件还没拉到新的排除项时 api 照样丢弃 | [接入层.md](docs/layers/接入层.md#上报排除) |
 | 40 | 组织管理员可以删除一个会话：在报表的最近会话里删掉它在 Langfuse 里的对话和统计库里的轮次、用量，记入审计；系统管理员模拟成员时也可以，不管被模拟的成员有没有这个权限；API key 不能带这个权限 | 员工把私人内容带进了会话时只删这一个会话，不必走删除全部数据的删除申请；删除不能恢复，只给组织管理员；系统管理员排查问题时可以代为处理；外部应用不经人工操作不能删数据 | [组织与权限.md](docs/layers/组织与权限.md#tandem-的权限) |
 | 41 | 对话上传前在员工电脑上脱敏：用 gitleaks v8.30.1 的规则（原样放在插件里）加三条自己的规则（URL 里的密码、密码赋值、Authorization 头）找出密钥，换成 `[REDACTED:<规则>]`；作为 Langfuse SDK 的 mask，作用于每个观测和 trace 的输入、输出和元数据；规则出错或超时时 SDK 把整个字段换成占位，宁可少传 | 密钥常出现在命令、配置和工具结果里，传到 Langfuse 后能看对话的人都看得到，只能事后作废；在员工电脑上脱敏，认得出的密钥不离开电脑；gitleaks 是用得最广的开源密钥扫描工具（MIT），规则有人持续维护，自己只补它不管的密码；用本机 53.7 MB 会话实测每秒约 1 MB、误报很少（2026-12-06），在后台上传进程里运行，不影响使用 | [端侧层.md](docs/layers/端侧层.md#脱敏) |
-| 42 | 统计事件带每轮的 effort：插件取这一轮最后一条记了 effort 的 assistant 记录，优先用 `perTurnEffort`，没有时用 `effort`；只认 low、medium、high、xhigh、max 五档，认不出或没有记录时不带这个字段；同时带上记下这个档位的那条回复所用的模型 `model`，跳过 `<synthetic>` 合成回复，取不到时不带。报表按模型和档位汇总轮数、token 和估算费用（token 和费用是这些轮次的合计，含子代理用的其他模型），没有记录档位的轮次另成一项，记录了档位但没有模型的（0.11.0 以前的插件上报的）显示为未记录模型 | 管理层要知道哪个模型的高档 effort 用了多少轮、花了多少，effort 是对主对话的模型设的，所以模型取记下 effort 的那条回复，而不是这一轮用量里的模型；对话记录的 assistant 记录里带着 `effort` 和 `perTurnEffort`（Claude Code 2.1.330–2.1.336 写的本机记录，2026-12-07 查阅）。【需实测】两个字段的区别和有没有官方说明：本机记录里两者只出现过相同或一方为空 | [端侧层.md](docs/layers/端侧层.md#统计事件) |
-| 43 | 网关转发对话时给每个 span 盖上身份：用户标识仍是成员 id，另在 metadata 里写成员的 `member.email`、`member.name`、`member.external_id` 和组织的 `organization.name`、`organization.external_id`，值为空的不写；外部 ID 是外部应用注册时给的，对接 Logto 的应用里就是 Logto 用户的 sub 和租户 ID。插件传来的用户标识和 member、organization 开头的 metadata 一律去掉 | 在 Langfuse 里看对话要知道是谁、属于哪个租户，不用回 Tandem 查成员 id；身份只认令牌，插件冒充不了。Langfuse v4 把 `langfuse.trace.metadata.*`、`langfuse.observation.metadata.*` 和整段 JSON 的 `langfuse.trace.metadata` 平铺进同一份 metadata（本地 Langfuse v4 实测，2026-12-07），它的 OTel 入库代码还收 `langfuse.metadata` 和 `ai.telemetry.metadata.*`（读本地 worker 的 OtelIngestionProcessor，2026-12-07），所以这几处都要去掉。【需实测】生产的 Langfuse 切到 v4 写入模式前，这些键是否同样平铺。代价：姓名和邮箱对能进 Langfuse 项目的人可见 | [接入层.md](docs/layers/接入层.md#lf-内容转发) |
+| 42 | 统计事件带每轮的 effort：插件取这一轮最后一条记了 effort 的 assistant 记录，优先用 `perTurnEffort`，没有时用 `effort`；只认 low、medium、high、xhigh、max 五档，认不出或没有记录时不带这个字段；同时带上记下这个档位的那条回复所用的模型 `model`，跳过 `<synthetic>` 合成回复，取不到时不带。报表按模型和档位汇总轮数、token 和估算费用（token 和费用是这些轮次的合计，含子代理用的其他模型），没有记录档位的轮次另成一项，记录了档位但没有模型的（0.11.0 以前的插件上报的）显示为未记录模型。对话记录里这一轮没有 effort 时，取 Stop hook 输入里的 `effort.level`，只补给这次 Stop 时还没关闭的那一轮；模型先取那一轮最后一条非合成回复的，没有时用 Stop 输入里的 `model` | 管理层要知道哪个模型的高档 effort 用了多少轮、花了多少，effort 是对主对话的模型设的，所以模型取记下 effort 的那条回复，而不是这一轮用量里的模型；对话记录的 assistant 记录里带着 `effort` 和 `perTurnEffort`（Claude Code 2.1.330–2.1.336 写的本机记录，2026-12-07 查阅）。Cowork 交给 hook 的对话记录是一份副本，里面没有 effort，也没有 `promptId`，Stop 的输入里有档位（2026-12-10 实测）；Stop 时这一轮还没关闭，要等下一轮开始或会话结束才发出，所以按这一轮提问那条记录的 `uuid` 把档位记在进度文件里，到时只补给这一轮，同一轮有多次 Stop 时以第一次为准。【需实测】Cowork 多轮对话里，Stop 时没关闭的那一轮就是刚答完的这一轮。【需实测】两个字段的区别和有没有官方说明：本机记录里两者只出现过相同或一方为空 | [端侧层.md](docs/layers/端侧层.md#统计事件) |
+| 43 | 网关转发对话时给每个 span 盖上身份：用户标识仍是成员 id，另在 metadata 里写成员的 `member.email`、`member.name`、`member.external_id` 和组织的 `organization.name`、`organization.external_id`，值为空的不写；外部 ID 是外部应用注册时给的，对接 Logto 的应用里就是 Logto 用户的 sub 和租户 ID。插件传来的用户标识和 member、organization 开头的 metadata 一律去掉；经云端 key 上传的另加 `member.credential=key` 和 `member.account_uuid`（见 47） | 在 Langfuse 里看对话要知道是谁、属于哪个租户，不用回 Tandem 查成员 id；身份只认令牌，插件冒充不了。Langfuse v4 把 `langfuse.trace.metadata.*`、`langfuse.observation.metadata.*` 和整段 JSON 的 `langfuse.trace.metadata` 平铺进同一份 metadata（本地 Langfuse v4 实测，2026-12-07），它的 OTel 入库代码还收 `langfuse.metadata` 和 `ai.telemetry.metadata.*`（读本地 worker 的 OtelIngestionProcessor，2026-12-07），所以这几处都要去掉。【需实测】生产的 Langfuse 切到 v4 写入模式前，这些键是否同样平铺。代价：姓名和邮箱对能进 Langfuse 项目的人可见，经云端 key 上传的还带 claude.ai 账号 UUID | [接入层.md](docs/layers/接入层.md#lf-内容转发) |
 | 44 | 删除申请通过时只删他在这个组织的统计、周报和对话，吊销令牌，不停用成员；成员照常在职，插件重新连接后继续上报 | 删数据和离职是两回事：员工要清掉已上报的内容，不等于不再使用；离职由停用成员处理（外部应用、SCIM 或管理后台） | [服务层.md](docs/layers/服务层.md#删除申请) |
 | 45 | 插件自己准备 uv：三个 hook 和三个 skill 都经插件的启动器运行（Windows 是 `hooks/uv.ps1`，macOS 是 `hooks/uv.sh`，见 46），它先在 PATH 和 uv 常见的安装目录里找 uv；都没有时，SessionStart 用 uv 官方安装器（固定 0.13.10）装到用户目录并加入用户 PATH，一小时内最多试一次，输出写进插件数据目录的 `logs/setup.log`；Python 和依赖照旧由 uv 第一次运行时准备 | IT 漏装 uv 或 PATH 没配好时，hook 静默失败，网站上却显示已连接（实例：uv 装在 `%USERPROFILE%\.local\bin` 但不在 PATH 里）；Claude Code 的插件没有安装时运行的脚本，最早能运行的是 SessionStart（2026-12-07 查阅）；hook 用 exec 形式（`args`，Claude Code 2.1.139 起）直接启动系统自带的 `powershell.exe` 或 `/bin/sh`，不依赖 Git Bash 和 PATH 里的 uv | [端侧层.md](docs/layers/端侧层.md#hooksjson) |
 | 46 | 插件支持 macOS：hooks.json 里每个事件挂两条 exec 形式的 hook，一条 `powershell.exe` 运行 `hooks/uv.ps1`，一条 `/bin/sh` 运行 `hooks/uv.sh`，两个启动器做同样的事（找 uv、SessionStart 时没有就装、再用它运行脚本）；三条 hook 都在后台运行，各自电脑上另一条找不到程序、静默失败。skill 的命令按系统选启动器。令牌在 macOS 上存进钥匙串，其余代码本来就按系统分支 | 公司有人用 Mac；hook 没有按操作系统区分的字段，exec 形式的 `command` 又只能是一个程序。实测（Claude Code 2.1.336，Windows）：找不到程序的后台 hook 什么也不显示，前台的 SessionEnd 会打印 `SessionEnd hook … failed: ENOENT`，所以 SessionEnd 也改成后台运行，实测照样跑完；macOS 的 `uv.sh` 和 skill 的放行规则取自只给 macOS 的 fork jeffery-gao-20260121/tandem-mac，它在 macOS 上跑通了全部测试、令牌存进了登录钥匙串（2026-12-09 实测）；【需实测】macOS 上找不到 `powershell.exe` 的那条同样静默、uv 换 Python 补丁版本后钥匙串是否弹窗 | [端侧层.md](docs/layers/端侧层.md#hooksjson) |
+| 47 | claude.ai 上用组织级 key 加账号 UUID 上报统计和对话。插件看到 `CLAUDE_CODE_REMOTE=true` 就不读凭据库、不自动登录，用插件选项 `TANDEM_KEY` 里的组织级 key（预置角色 `cloud`，只有 `tandem.events.write`）调用 `/v1/config` 和 `/v1/events`；每个请求都带 `X-Claude-Account-UUID`，值取 `CLAUDE_CODE_ACCOUNT_UUID`。个人令牌的请求带着这个头时，Tandem 把账号记到这把令牌上（`tokens.account_uuid`）；key 的请求按账号找到最近用过的有效令牌，身份和本机一样，统计和对话都算到这名成员，`runtime` 标为 `cloud`，对话按成员生效的开关上传；内容通道 `/lf/*` 用 Basic 认证，用户名填账号 UUID、密码填 key，网关给这些对话的 metadata 加上 `member.credential=key` 和 `member.account_uuid`；没有关联的账号返回 403 `unbound_account`。一个账号以先关联的成员为准，别的成员的令牌再报同一个账号时不关联，记入审计；吊销令牌就解除关联。只用 claude.ai 的员工在聊天里运行一次 `/tandem-login`，用用户码登录，拿到的令牌只用来关联，不保存。Claude Code 云端会话也这样上报，环境的网络设置要放行 Tandem，不能给 Tandem 的地址加 network secret：代理会把插件带的 key 换成 secret 的值。对话也走 key 是 2026-12-10 用户的选择，代价见原因一栏 | claude.ai 的云端环境没有凭据库、不能交互登录，组织同步的插件也不会向员工要选项，插件只能带一个大家共用的凭据；Cowork 和聊天不认 network secret（2026-12-10 实测）。账号 UUID 在 Cowork 的两种运行模式里都有，邮箱有时没有（anthropics/claude-code#113840）；Desktop 的 Code 标签页里也有同一个值，员工在本机登录时就关联好了。关联挂在令牌上，沿用令牌的签发、吊销、删除申请和离职处理；只加一个可空的列，老数据和老插件不受影响，不另建表。key 全员都能读到，所以只给它上报这一项权限：拿到 key 又知道别人账号 UUID 的人，能以别人的名义写入统计和对话，但读不到任何数据；这类对话都带着标记，审阅时看得出是经 key 上传的，见[安全与隐私.md](docs/layers/安全与隐私.md#威胁和控制)的 T23 | [端侧层.md](docs/layers/端侧层.md#claudeai-上的插件)、[接入层.md](docs/layers/接入层.md#组织级-key-代报) |
+| 48 | 事件带运行位置的三个标签：`runtime` 取 `local` 或 `cloud`，看 `CLAUDE_CODE_REMOTE`；`entrypoint` 取对话记录里这一轮的 `entrypoint`，没有时用 `CLAUDE_CODE_ENTRYPOINT`；`origin` 取 `CLAUDE_CODE_SESSION_ORIGIN`。报表的“运行位置”按它们分出本机和云端，以及终端、Desktop、VS Code、Claude Code 云端会话、Cowork、聊天；没有 `runtime` 的老数据算本机 | 标签在注册表里声明，不改表结构；系统管理员可以按运行位置排除上报；老版本的 api 会丢掉不认识的标签，不会拒收事件；0.13.0 以前的插件只在电脑上运行 | [端侧层.md](docs/layers/端侧层.md#标签)、[服务层.md](docs/layers/服务层.md#统计口径) |
 
 ## 调研结论
 
@@ -195,18 +203,32 @@ api 和报表对两种账号的处理完全一样，成员记录里记一列“�
 
 ### 全员推广
 
-结论：插件走 claude.ai 的服务端托管设置下发，步骤见插件 README 的 [Rolling out to the organization](plugins/tandem-plugin/README.md#rolling-out-to-the-organization)。下面几条路径都能强制安装，并且都会覆盖整个 Claude 组织，因为 Team 版没有用户组（2026-12-04 查阅）：
+结论：电脑上的插件走 claude.ai 的服务端托管设置下发，步骤见插件 README 的 [Rolling out to the organization](plugins/tandem-plugin/README.md#rolling-out-to-the-organization)；claude.ai 云端的插件走组织插件，见[claude.ai 云端](#claudeai-云端)。下面几条路径都能强制安装，并且都会覆盖整个 Claude 组织，因为 Team 版没有用户组（2026-12-04 查阅）：
 
 | 路径 | 适用账号 | 怎么做 | 效果 |
 |---|---|---|---|
-| 服务端托管设置（采用） | Team、Enterprise | Owner 在 claude.ai 后台 Organization settings > Claude Code > Managed settings 里写入 `extraKnownMarketplaces`、`enabledPlugins` 和 `pluginConfigs` | 用 claude.ai 账号登录的 Claude Code v2.1.285 或更高版本，下次启动时自动安装，员工关不掉 |
-| claude.ai 组织插件 | Team、Enterprise | 在 Organization settings > Plugins & skills 里同步插件仓库，设为 Required | 只支持 github.com 上的私有或内部仓库，本仓库是公开的，用不了；同步来的插件是 `tandem-plugin@synced`，和插件约定的 ID 对不上 |
+| 服务端托管设置（电脑上采用） | Team、Enterprise | Owner 在 claude.ai 后台 Organization settings > Claude Code > Managed settings 里写入 `extraKnownMarketplaces`、`enabledPlugins` 和 `pluginConfigs` | 用 claude.ai 账号登录的 Claude Code v2.1.285 或更高版本，下次启动时自动安装，员工关不掉 |
+| claude.ai 组织插件（云端采用） | Team、Enterprise | 在 Organization settings > Plugins & skills 里同步插件仓库，设为 Required | 只支持 github.com 上的私有或内部仓库，所以同步公司私有仓库里的副本；云端会话、Cowork 和聊天的插件只从这里来；同步来的插件是 `tandem-plugin@synced` |
 | 托管设置文件 / MDM | 所有账号（API 组织只能用这一条） | 每台电脑写入 `C:\Program Files\ClaudeCode\managed-settings.json`，或者通过 MDM 下发 | 和服务端托管设置一样；写入需要管理员权限，收到服务端托管设置的电脑不读它们 |
 
 托管设置只负责装插件，还有两件事要配套解决，做法见[端侧层.md](docs/layers/端侧层.md#组织下发)：
 
 - 运行环境：IT 给每台电脑预装 git（Claude Code 用 git 克隆插件市场），并配置 PyPI 和 Python 的镜像；uv 可以预装，没有时插件第一次开始会话时自己安装。
 - 个人令牌：下发的插件没有令牌，会话开始时插件自动打开浏览器登录页，员工登录后插件拿到令牌，当场开始上报；登录页关掉了或要用用户码时，员工运行 `/tandem-login`。
+
+### claude.ai 云端
+
+结论：claude.ai 云端的会话也能用同一个插件上报，但认人只能靠账号 UUID，Cowork 有一种运行模式统计不到。依据是探测插件在 Team 组织里的实测，以及当天查阅的文档和 issue（2026-12-10）：
+
+- 怎么区分：云端都有 `CLAUDE_CODE_REMOTE=true`。Claude Code 云端会话的 `CLAUDE_CODE_ENTRYPOINT` 是 `remote`，另有云端会话 ID；Cowork 和聊天是 `remote_cowork`，从聊天开始的会话 `CLAUDE_CODE_SESSION_ORIGIN` 是 `claude_ai_chat`。本机 Desktop 的 Code 标签页是 `claude-desktop`。
+- 身份：云端有 `CLAUDE_CODE_ACCOUNT_UUID`、`CLAUDE_CODE_ORGANIZATION_UUID` 和 `CLAUDE_CODE_USER_EMAIL`，文档里都没有写。Desktop 的 Code 标签页本机会话里也有，账号 UUID 和云端相同。Desktop 和云端的登录都由宿主托管，`claude auth status` 在这两处都显示未登录。
+- 插件：组织同步的插件在三处都会加载，hook 都会运行，数据目录是 `tandem-plugin-synced`。云端没有凭据库，uv 已经预装。
+- 网络：Claude Code 云端会话按环境的网络设置放行，实测时连不上 Tandem。给环境加 network secret 后，这个主机就放行了，但代理会把请求原有的 `Authorization` 换成 secret 的值，插件带的 key 就没了，所以 Tandem 的地址只能加进网络设置的允许列表，不能加 secret。Cowork 和聊天能连上 Tandem，因为组织的出站允许列表里有 `*.mspbots.ai`（管理员确认），它们也不认 network secret。【需实测】这个允许列表是否也管 Claude Code 云端会话。
+- 对话记录：Cowork 交给 hook 的是一份副本，放在 `/dev/shm` 下，里面有 token 用量，没有 effort；每行只有 `parentUuid`、`isSidechain`、`type`、`message`、`uuid`、`timestamp`、`sessionId`、`attachment`，没有 `promptId`、`cwd`、`entrypoint` 和版本号，所以 Cowork 的轮次没有仓库和文件夹标签。Stop 的输入里有 `model`、`effort.level` 和 `prompt_id`。
+- 已知问题：Cowork 背后有两种运行模式，在 tool-server 模式下 hook 可能不运行，`transcript_path` 是空的，邮箱也没有（[anthropics/claude-code#107077](https://github.com/anthropics/claude-code/issues/107077)、[#113840](https://github.com/anthropics/claude-code/issues/113840)，都没有官方回复）。会话落在哪种模式由服务端决定，实测的会话都在有对话记录的那种。
+- 开源做法：按人统计 Cowork 用量的开源看板走官方遥测，按 `user.account_uuid` 分人（如 StoreHero/claude-cowork-grafana-dashboard）；治理类插件读 `CLAUDE_CODE_USER_EMAIL`；signifly/claude-analytics 等 hook 插件只管 Claude Code，不记 Cowork。
+- 组织设置：管理员可以关掉“云端 Cowork”，但聊天和 Cowork 合一后，聊天照样在云端运行代码，关掉也挡不住云端用量，还会停掉定时任务。所以不关，改为上报。
+- 【需实测】Cowork 会话换了机器恢复以后，对话记录是否完整，轮次会不会重新编号；Cowork 里的工具名是否和内置工具一致；托管设置的 `pluginConfigs` 写给 `tandem-plugin@synced` 的值能否到达云端。
 
 ### 额度百分比
 
@@ -267,6 +289,9 @@ api 和报表对两种账号的处理完全一样，成员记录里记一列“�
 | 来源 | 成员和用户组由谁维护：手动、外部应用、同步（SCIM） |
 | SCIM | 身份提供方向 Tandem 同步成员和用户组的标准接口（RFC 7643、RFC 7644） |
 | 估算费用 | token 数 × Langfuse 模型价格表里的单价（API 标价） |
+| 运行位置 | 一轮在哪里运行：本机（电脑上的 Claude Code）或云端（claude.ai 上的 Claude Code 云端会话、Cowork 和聊天），看插件报的 `runtime` 标签，再按 `entrypoint`、`origin` 细分 |
+| 账号 UUID | Claude Code 给出的 claude.ai 账号标识 `CLAUDE_CODE_ACCOUNT_UUID`；插件用个人令牌请求时带上它，它就关联到这把令牌的成员 |
+| 云端 key | 带预置角色 `cloud` 的组织级 key，放在公司插件副本的 `TANDEM_KEY` 里；只能替已经关联了账号 UUID 的成员上报统计 |
 | 沉默 | 以前经常有数据、最近突然没有，可能是插件出了问题 |
 
 ## 来源

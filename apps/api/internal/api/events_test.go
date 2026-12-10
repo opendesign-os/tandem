@@ -57,3 +57,21 @@ func TestTriageChecksTheModelOfTheEffort(t *testing.T) {
 		t.Errorf("rejected %+v", rejected)
 	}
 }
+
+func TestTriageKeepsTheSourceLabels(t *testing.T) {
+	registry := huma.NewMapRegistry("#/components/schemas/", huma.DefaultSchemaNamer)
+	h := &handlers{registry: registry, events: map[string]*huma.Schema{"turn": registry.Schema(reflect.TypeFor[models.TurnEvent](), false, "")}}
+	started := time.Now().UTC().Format(time.RFC3339)
+	turn := func(number int, runtime string) models.Event {
+		return models.Event{RawMessage: json.RawMessage(fmt.Sprintf(`{"type":"turn","event_id":"s:%d","session_id":"s","turn":%d,"started_at":%q,"usage":[],"tools":[],"labels":{"runtime":%q,"entrypoint":"remote_cowork","origin":"claude_ai_chat"}}`, number, number, started, runtime))}
+	}
+
+	events, rejected := h.triage([]models.Event{turn(1, "cloud"), turn(2, strings.Repeat("c", 17))})
+
+	if len(events.Turns) != 1 || events.Turns[0].Labels["runtime"] != "cloud" || events.Turns[0].Labels["entrypoint"] != "remote_cowork" || events.Turns[0].Labels["origin"] != "claude_ai_chat" {
+		t.Errorf("accepted %+v", events.Turns)
+	}
+	if !slices.Equal(rejected, []models.Rejection{models.Reject("s:2", "labels.runtime")}) {
+		t.Errorf("rejected %+v", rejected)
+	}
+}

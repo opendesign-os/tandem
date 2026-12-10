@@ -26,7 +26,8 @@ export function useTranscript(session: MaybeRefOrGetter<string>, enabled: MaybeR
     const value = transcript.value
     if (!value) return toValue(session)
     const count = value.turns.length
-    return [value.email, value.folder ?? t('report.unfiled'), t('count.turns', { n: n(count, 'integer') }, count), t('count.tokens', { n: compact(tokens.value) }, tokens.value), value.session].join(' · ')
+    const parts = [value.email, value.folder ?? t('report.unfiled'), t('count.turns', { n: n(count, 'integer') }, count), t('count.tokens', { n: compact(tokens.value) }, tokens.value), value.session]
+    return (value.runtime === 'cloud' ? [t('conversations.cloud'), ...parts] : parts).join(' · ')
   })
   const message = computed(() => (wanted.value && transcript.value ? t('conversations.unmatched') : placeholder.value))
 

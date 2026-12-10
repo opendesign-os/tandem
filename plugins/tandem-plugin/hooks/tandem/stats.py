@@ -136,7 +136,26 @@ def effort(messages: list[dict]) -> tuple[str | None, str | None]:
     return fallback
 
 
-def turn(session: str, number: int, value: upstream.Turn, subagents: dict[str, dict], workflows: upstream.WorkflowAgentTranscriptsByRunId) -> dict:
+def author(messages: list[dict]) -> str | None:
+    for message in reversed(messages):
+        body = message.get("message")
+        model = str(body.get("model") or "") if isinstance(body, dict) else ""
+        if model and model != SYNTHETIC:
+            return model[:64]
+    return None
+
+
+def hint(payload: dict) -> list[str | None] | None:
+    effort = payload.get("effort")
+    level = effort.get("level") if isinstance(effort, dict) else None
+    if level not in EFFORTS:
+        return None
+    model = payload.get("model")
+    model = model.get("id") if isinstance(model, dict) else model
+    return [level, model[:64] if isinstance(model, str) and model and model != SYNTHETIC else None]
+
+
+def turn(session: str, number: int, value: upstream.Turn, subagents: dict[str, dict], workflows: upstream.WorkflowAgentTranscriptsByRunId, given: list | None = None) -> dict:
     usage: dict[str, dict[str, int]] = {}
     seen: set[str] = set()
     tally(value.assistant_msgs, usage, seen)
@@ -154,13 +173,15 @@ def turn(session: str, number: int, value: upstream.Turn, subagents: dict[str, d
     user = value.user_msg
     started = upstream.parse_timestamp(user)
     level, model = effort(value.assistant_msgs)
+    if level is None and given:
+        level, model = given[0], author(value.assistant_msgs) or given[1]
     event = {
         "type": "turn",
         "event_id": f"{session}:{number}",
         "session_id": session,
         "turn": number,
         "started_at": moment(started),
-        "labels": labels.labels(user.get("cwd")) or None,
+        "labels": {**labels.labels(user.get("cwd")), **labels.source(user.get("entrypoint"))},
         "effort": level,
         "model": model,
         "usage": [{"model": model, **counts} for model, counts in usage.items()],
@@ -171,7 +192,7 @@ def turn(session: str, number: int, value: upstream.Turn, subagents: dict[str, d
     return {key: item for key, item in event.items() if item is not None}
 
 
-def collect(session: str, transcript: Path, state: upstream.SessionState, *, final: bool) -> Reading:
+def collect(session: str, transcript: Path, state: upstream.SessionState, *, final: bool, hints: dict | None = None) -> Reading:
     subagents = upstream.get_subagent_transcripts_by_tool_use_id(transcript)
     workflows = upstream.WorkflowAgentTranscriptsByRunId(transcript)
     turns, state = upstream.get_new_turns_from_transcript(transcript, state, subagents, flush_deferred_agent_turns=final, session_id=session)
@@ -182,8 +203,9 @@ def collect(session: str, transcript: Path, state: upstream.SessionState, *, fin
     for value in ready:
         number = state.turn_numbers.get(str(value.user_msg.get("uuid")))
         started = upstream.parse_timestamp(value.user_msg)
+        given = hints.pop(str(value.user_msg.get("uuid") or ""), None) if hints else None
         if number and started and started >= cutoff:
-            events.append(turn(session, number, value, subagents, workflows))
+            events.append(turn(session, number, value, subagents, workflows, given))
     client = next((str(value.user_msg["version"]) for value in reversed(ready) if value.user_msg.get("version")), "")
     return Reading(events=events, dropped=len(ready) - len(events), state=state, client=client)
 
@@ -196,6 +218,6 @@ def boundary(session: str, phase: str, payload: dict) -> dict:
         "phase": phase,
         "session_id": session,
         "at": moment(now),
-        "labels": labels.labels(payload.get("cwd")) or None,
+        "labels": {**labels.labels(payload.get("cwd")), **labels.source()},
     }
-    return {key: item for key, item in event.items() if item is not None}
+    return event

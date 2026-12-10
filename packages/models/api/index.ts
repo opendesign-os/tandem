@@ -25,6 +25,7 @@ export const Conversation = zod.object({
   "member": zod.uuid().describe('Member ID'),
   "name": zod.string().describe('Name of the member'),
   "projects": zod.array(zod.string()).describe('Names of the projects the visible turns are attributed to'),
+  "runtime": zod.enum(['local', 'cloud']).describe('Where the session ran: local on a computer, or cloud in claude.ai, where the plugin uploads with the organization key and Tandem finds the member through the claude.ai account'),
   "session": zod.string().describe('Session ID of Claude Code, the same in Langfuse'),
   "started_at": zod.iso.datetime({"offset":true}).describe('Start of the first visible turn'),
   "tokens": zod.int().describe('Tokens of the visible turns'),
@@ -45,6 +46,7 @@ export const PageConversation = zod.object({
   "member": zod.uuid().describe('Member ID'),
   "name": zod.string().describe('Name of the member'),
   "projects": zod.array(zod.string()).describe('Names of the projects the visible turns are attributed to'),
+  "runtime": zod.enum(['local', 'cloud']).describe('Where the session ran: local on a computer, or cloud in claude.ai, where the plugin uploads with the organization key and Tandem finds the member through the claude.ai account'),
   "session": zod.string().describe('Session ID of Claude Code, the same in Langfuse'),
   "started_at": zod.iso.datetime({"offset":true}).describe('Start of the first visible turn'),
   "tokens": zod.int().describe('Tokens of the visible turns'),
@@ -138,6 +140,7 @@ export const Transcript = zod.object({
   "folder": zod.string().nullable().describe('Last folder of the working directory, null when not recorded'),
   "member": zod.uuid().describe('Member ID'),
   "name": zod.string().describe('Name of the member'),
+  "runtime": zod.enum(['local', 'cloud']).describe('Where the session ran: local on a computer, or cloud in claude.ai, where the plugin uploads with the organization key and Tandem finds the member through the claude.ai account'),
   "session": zod.string().describe('Session ID'),
   "turns": zod.array(zod.object({
   "answer": zod.string().describe('Final message of the assistant'),
@@ -239,6 +242,7 @@ export type PageSilence = zod.input<typeof PageSilence>;
 export type PageSilenceOutput = zod.output<typeof PageSilence>;
 
 export const Token = zod.object({
+  "account_uuid": zod.uuid().nullable().describe('UUID of the claude.ai account the plugin last reported with this token; events that the plugin sends from claude.ai with the organization key and this account count for the member, null when none was reported'),
   "client_version": zod.string().nullable().describe('Claude Code version reported by the last request'),
   "created_at": zod.iso.datetime({"offset":true}).describe('Creation time'),
   "email": zod.string().describe('Email of the member'),
@@ -259,6 +263,7 @@ export type TokenOutput = zod.output<typeof Token>;
 export const PageToken = zod.object({
   "facets": zod.record(zod.string(), zod.record(zod.string(), zod.int())).describe('For each faceted field, how many items have each value under the search and the other filters'),
   "items": zod.array(zod.object({
+  "account_uuid": zod.uuid().nullable().describe('UUID of the claude.ai account the plugin last reported with this token; events that the plugin sends from claude.ai with the organization key and this account count for the member, null when none was reported'),
   "client_version": zod.string().nullable().describe('Claude Code version reported by the last request'),
   "created_at": zod.iso.datetime({"offset":true}).describe('Creation time'),
   "email": zod.string().describe('Email of the member'),
@@ -1508,6 +1513,19 @@ export const Records = zod.object({
 export type Records = zod.input<typeof Records>;
 export type RecordsOutput = zod.output<typeof Records>;
 
+export const Source = zod.object({
+  "cost": zod.number().describe('Estimated cost of those turns in USD'),
+  "entrypoint": zod.string().nullable().describe('CLAUDE_CODE_ENTRYPOINT the plugin reported, such as cli, claude-desktop, claude-vscode, remote or remote_cowork; null when not reported'),
+  "origin": zod.string().nullable().describe('CLAUDE_CODE_SESSION_ORIGIN the plugin reported, such as claude_ai_chat; null when not reported'),
+  "runtime": zod.enum(['local', 'cloud']).describe('Where Claude Code ran: local on a computer, cloud in claude.ai; turns without the runtime label count as local, since plugins before 0.13.0 ran only on computers'),
+  "tokens": zod.int().describe('Tokens of those turns, subagents included'),
+  "turns": zod.int().describe('Turns in the range'),
+  "users": zod.int().describe('Members with those turns')
+})
+
+export type Source = zod.input<typeof Source>;
+export type SourceOutput = zod.output<typeof Source>;
+
 export const reportHoursItemMin = 24;
 export const reportHoursItemMax = 24;
 
@@ -1589,6 +1607,15 @@ export const Report = zod.object({
   "calls": zod.int().describe('Calls'),
   "name": zod.string().describe('Skill or MCP server')
 })).describe('Skill calls in the range'),
+  "sources": zod.array(zod.object({
+  "cost": zod.number().describe('Estimated cost of those turns in USD'),
+  "entrypoint": zod.string().nullable().describe('CLAUDE_CODE_ENTRYPOINT the plugin reported, such as cli, claude-desktop, claude-vscode, remote or remote_cowork; null when not reported'),
+  "origin": zod.string().nullable().describe('CLAUDE_CODE_SESSION_ORIGIN the plugin reported, such as claude_ai_chat; null when not reported'),
+  "runtime": zod.enum(['local', 'cloud']).describe('Where Claude Code ran: local on a computer, cloud in claude.ai; turns without the runtime label count as local, since plugins before 0.13.0 ran only on computers'),
+  "tokens": zod.int().describe('Tokens of those turns, subagents included'),
+  "turns": zod.int().describe('Turns in the range'),
+  "users": zod.int().describe('Members with those turns')
+})).describe('Turns in the range by where Claude Code ran, its entrypoint and the origin of the session, most turns first'),
   "timezone": zod.string().describe('Time zone of the member; days, weeks and hours are counted in it'),
   "tokens": zod.array(zod.object({
   "name": zod.enum(['turns', 'active_days', 'sessions', 'tokens', 'cost', 'turns_per_session', 'cache_hit_rate', 'tool_success_rate', 'interruption_rate', 'subagents', 'input', 'output', 'cache_read', 'cache_write', 'users', 'new_users', 'active_rate', 'coverage', 'active_days_per_user', 'cost_per_user']).describe('Metric, defined in the statistics rules of the service layer'),
@@ -1925,6 +1952,15 @@ export const Overview = zod.object({
   "previous": zod.int().describe('The same in the period of the same length right before the range, up to the same moment'),
   "users": zod.int().describe('Members who used it in the range')
 })).describe('The 10 most called skills in the range'),
+  "sources": zod.array(zod.object({
+  "cost": zod.number().describe('Estimated cost of those turns in USD'),
+  "entrypoint": zod.string().nullable().describe('CLAUDE_CODE_ENTRYPOINT the plugin reported, such as cli, claude-desktop, claude-vscode, remote or remote_cowork; null when not reported'),
+  "origin": zod.string().nullable().describe('CLAUDE_CODE_SESSION_ORIGIN the plugin reported, such as claude_ai_chat; null when not reported'),
+  "runtime": zod.enum(['local', 'cloud']).describe('Where Claude Code ran: local on a computer, cloud in claude.ai; turns without the runtime label count as local, since plugins before 0.13.0 ran only on computers'),
+  "tokens": zod.int().describe('Tokens of those turns, subagents included'),
+  "turns": zod.int().describe('Turns in the range'),
+  "users": zod.int().describe('Members with those turns')
+})).describe('Turns in the range by where Claude Code ran, its entrypoint and the origin of the session, most turns first'),
   "timezone": zod.string().describe('report_timezone in effect for the scope; days, weeks and hours are counted in it'),
   "weeks": zod.array(zod.iso.date()).describe('Mondays of the 12 weeks ending with the last week of the range, oldest first; every series follows them')
 })
@@ -2522,7 +2558,7 @@ export const ListAdminTokensParams = zod.object({
   "cursor": zod.string().max(listAdminTokensParamsCursorMax).optional().describe('next_cursor of the previous page; it only works with the same filters, sort and search'),
   "format": zod.enum(['json', 'csv']).default(listAdminTokensParamsFormatDefault).describe('csv returns every matching item, at most 100,000, with the same filters, sort and search and without pages; every export is audited'),
   "sort": zod.enum(['name', '-name', 'email', '-email', 'unit', '-unit', 'created_at', '-created_at', 'seen_at', '-seen_at', 'plugin_version', '-plugin_version', 'client_version', '-client_version']).default(listAdminTokensParamsSortDefault).describe('Field to sort by, - in front for descending; the ID breaks ties'),
-  "q": zod.string().max(listAdminTokensParamsQMax).optional().describe('Case-insensitive search in name, email, hint, ip'),
+  "q": zod.string().max(listAdminTokensParamsQMax).optional().describe('Case-insensitive search in name, email, hint, ip, account_uuid'),
   "unit": zod.array(zod.string()).optional().describe('Slug paths: only tokens of members of these units and the units below them'),
   "state": zod.array(zod.enum(['active', 'revoked'])).optional().describe('active, revoked'),
   "plugin_version": zod.array(zod.string()).optional().describe('Plugin versions'),
@@ -3258,7 +3294,7 @@ export const ListMyTokensParams = zod.object({
   "cursor": zod.string().max(listMyTokensParamsCursorMax).optional().describe('next_cursor of the previous page; it only works with the same filters, sort and search'),
   "format": zod.enum(['json', 'csv']).default(listMyTokensParamsFormatDefault).describe('csv returns every matching item, at most 100,000, with the same filters, sort and search and without pages; every export is audited'),
   "sort": zod.enum(['name', '-name', 'email', '-email', 'unit', '-unit', 'created_at', '-created_at', 'seen_at', '-seen_at', 'plugin_version', '-plugin_version', 'client_version', '-client_version']).default(listMyTokensParamsSortDefault).describe('Field to sort by, - in front for descending; the ID breaks ties'),
-  "q": zod.string().max(listMyTokensParamsQMax).optional().describe('Case-insensitive search in name, email, hint, ip'),
+  "q": zod.string().max(listMyTokensParamsQMax).optional().describe('Case-insensitive search in name, email, hint, ip, account_uuid'),
   "unit": zod.array(zod.string()).optional().describe('Slug paths: only tokens of members of these units and the units below them'),
   "state": zod.array(zod.enum(['active', 'revoked'])).optional().describe('active, revoked'),
   "plugin_version": zod.array(zod.string()).optional().describe('Plugin versions'),

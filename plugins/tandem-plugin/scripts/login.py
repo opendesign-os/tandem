@@ -37,6 +37,7 @@ ERRORS = {
     "invalid_grant": "The sign-in request is no longer valid. Run /tandem-login again.",
     "rate_limited": "Too many attempts. Try again in a few minutes.",
     "credentials": "The token cannot be saved in the credential manager of this computer. Run /tandem-login from a desktop session of your own account.",
+    "account": "This session does not tell which claude.ai account it runs under, so the account cannot be linked. Run /tandem-login in a Claude Code session on your computer instead.",
 }
 PAGE = Template(
     """<!doctype html>
@@ -106,6 +107,8 @@ def failure(status: int, body: dict, request_id: str) -> dict:
 def finish(status: int, body: dict, request_id: str) -> dict:
     if status != 200:
         return failure(status, body, request_id)
+    if config.CLOUD:
+        return link(body, request_id)
     try:
         config.store(body["access_token"])
     except Exception:
@@ -116,8 +119,17 @@ def finish(status: int, body: dict, request_id: str) -> dict:
     return {"ok": True, "email": body["email"]}
 
 
+def link(body: dict, request_id: str) -> dict:
+    if not config.ACCOUNT:
+        return {"ok": False, "error": ERRORS["account"], "request": request_id}
+    status, remote, request_id = sender.request("GET", "/v1/config", token=body["access_token"], timeout=10)
+    if status != 200:
+        return failure(status, remote, request_id)
+    return {"ok": True, "email": body["email"], "linked": True, "keyed": bool(config.option("TANDEM_KEY").strip())}
+
+
 def graphical() -> bool:
-    if os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_TTY"):
+    if config.CLOUD or os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_TTY"):
         return False
     if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         return False
@@ -277,6 +289,10 @@ def wait() -> int:
     return reply(result)
 
 
+def given(value: str) -> str:
+    return "" if "${" in value else value
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
@@ -290,8 +306,8 @@ def main() -> int:
         return listen()
     if arguments.step == "wait":
         return wait()
-    config.GATEWAY = config.gateway(arguments.url or config.option("TANDEM_URL"))
-    portal = config.gateway(arguments.portal or config.option("TANDEM_LOGIN_URL") or config.GATEWAY)
+    config.GATEWAY = config.gateway(given(arguments.url) or config.option("TANDEM_URL"))
+    portal = config.gateway(given(arguments.portal) or config.option("TANDEM_LOGIN_URL") or config.GATEWAY)
     if arguments.automatic:
         return automatic(portal)
     return start(portal, not arguments.code)

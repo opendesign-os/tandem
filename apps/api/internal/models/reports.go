@@ -135,6 +135,16 @@ type Effort struct {
 	Cost   float64 `json:"cost" doc:"Estimated cost of those turns in USD"`
 }
 
+type Source struct {
+	Runtime    string  `json:"runtime" enum:"local,cloud" doc:"Where Claude Code ran: local on a computer, cloud in claude.ai; turns without the runtime label count as local, since plugins before 0.13.0 ran only on computers"`
+	Entrypoint *string `json:"entrypoint" nullable:"true" doc:"CLAUDE_CODE_ENTRYPOINT the plugin reported, such as cli, claude-desktop, claude-vscode, remote or remote_cowork; null when not reported"`
+	Origin     *string `json:"origin" nullable:"true" doc:"CLAUDE_CODE_SESSION_ORIGIN the plugin reported, such as claude_ai_chat; null when not reported"`
+	Turns      int64   `json:"turns" doc:"Turns in the range"`
+	Users      int64   `json:"users" doc:"Members with those turns"`
+	Tokens     int64   `json:"tokens" doc:"Tokens of those turns, subagents included"`
+	Cost       float64 `json:"cost" doc:"Estimated cost of those turns in USD"`
+}
+
 type Category struct {
 	Category string   `json:"category" enum:"read,edit,shell,web,mcp,skill,agent,other" doc:"Tool category"`
 	Calls    int64    `json:"calls" doc:"Calls in the range"`
@@ -158,6 +168,7 @@ type Report struct {
 	Records    Records      `json:"records" doc:"Personal records in days"`
 	Folders    []Folder     `json:"folders" doc:"Turns by folder label in the range"`
 	Efforts    []Effort     `json:"efforts" doc:"Turns in the range by the model and the effort level that the replies recorded: models by name, levels from low to max, turns without one last"`
+	Sources    []Source     `json:"sources" doc:"Turns in the range by where Claude Code ran, its entrypoint and the origin of the session, most turns first"`
 	Skills     []Use        `json:"skills" doc:"Skill calls in the range"`
 	Connectors []Use        `json:"connectors" doc:"MCP server calls in the range"`
 }
@@ -216,6 +227,7 @@ type Overview struct {
 	Connectors   []Rank       `json:"connectors" doc:"The 10 most called MCP servers in the range"`
 	Folders      []Rank       `json:"folders" doc:"The 10 folders with the most turns in the range, turns without a folder left out"`
 	Efforts      []Effort     `json:"efforts" doc:"Turns in the range by the model and the effort level that the replies recorded: models by name, levels from low to max, turns without one last"`
+	Sources      []Source     `json:"sources" doc:"Turns in the range by where Claude Code ran, its entrypoint and the origin of the session, most turns first"`
 }
 
 type Activity struct {

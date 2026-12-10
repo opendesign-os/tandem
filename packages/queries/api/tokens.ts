@@ -96,7 +96,7 @@ export const getListAdminTokensUrl = (params?: ListAdminTokensParams,) => {
  * Sortable: name, email, unit, created_at, seen_at, plugin_version, client_version; prefix - for descending.
  * Filters: unit, state, plugin_version, client_version, seen_at_from, seen_at_to; comma-separated values match any of them.
  * Facets: state, plugin_version, client_version.
- * q searches: name, email, hint, ip.
+ * q searches: name, email, hint, ip, account_uuid.
  * @summary Personal tokens of the members tandem.tokens.read covers, revoked ones included
  */
 export const listAdminTokens = async (params?: ListAdminTokensParams, options?: RequestInit): Promise<PageToken> => {
@@ -164,7 +164,7 @@ export type ListAdminTokensQueryError = globalThis.Error & { info?: Failure; sta
  * Sortable: name, email, unit, created_at, seen_at, plugin_version, client_version; prefix - for descending.
  * Filters: unit, state, plugin_version, client_version, seen_at_from, seen_at_to; comma-separated values match any of them.
  * Facets: state, plugin_version, client_version.
- * q searches: name, email, hint, ip.
+ * q searches: name, email, hint, ip, account_uuid.
  * @summary Personal tokens of the members tandem.tokens.read covers, revoked ones included
  */
 export function useListAdminTokens<TData = Awaited<ReturnType<typeof listAdminTokens>>, TError = globalThis.Error & { info?: Failure; status?: number }>(
@@ -667,7 +667,7 @@ export const useDecideDevice = <TError = globalThis.Error & { info?: Failure; st
  * Sortable: name, email, unit, created_at, seen_at, plugin_version, client_version; prefix - for descending.
  * Filters: unit, state, plugin_version, client_version, seen_at_from, seen_at_to; comma-separated values match any of them.
  * Facets: state, plugin_version, client_version.
- * q searches: name, email, hint, ip.
+ * q searches: name, email, hint, ip, account_uuid.
  * @summary My personal tokens in the current organization, revoked ones included (tandem.tokens.read on self)
  */
 export const listMyTokens = async (params?: ListMyTokensParams, options?: RequestInit): Promise<PageToken> => {
@@ -735,7 +735,7 @@ export type ListMyTokensQueryError = globalThis.Error & { info?: Failure; status
  * Sortable: name, email, unit, created_at, seen_at, plugin_version, client_version; prefix - for descending.
  * Filters: unit, state, plugin_version, client_version, seen_at_from, seen_at_to; comma-separated values match any of them.
  * Facets: state, plugin_version, client_version.
- * q searches: name, email, hint, ip.
+ * q searches: name, email, hint, ip, account_uuid.
  * @summary My personal tokens in the current organization, revoked ones included (tandem.tokens.read on self)
  */
 export function useListMyTokens<TData = Awaited<ReturnType<typeof listMyTokens>>, TError = globalThis.Error & { info?: Failure; status?: number }>(

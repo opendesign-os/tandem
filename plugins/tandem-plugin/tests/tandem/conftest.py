@@ -28,6 +28,16 @@ def address(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def surface(monkeypatch):
+    from tandem import config
+
+    for name in ("CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ORIGIN", "CLAUDE_PLUGIN_OPTION_TANDEM_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(config, "CLOUD", False)
+    monkeypatch.setattr(config, "ACCOUNT", "")
+
+
+@pytest.fixture(autouse=True)
 def vault(monkeypatch):
     import keyring
     from tandem import config

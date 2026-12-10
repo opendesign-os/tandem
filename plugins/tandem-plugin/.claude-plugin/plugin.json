@@ -1,7 +1,7 @@
 {
   "name": "tandem-plugin",
   "displayName": "Tandem",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Claude Code usage stats, conversation traces and local commands for Tandem. Forked from the Langfuse Claude Code observability plugin.",
   "author": {
     "name": "MSPbots"
@@ -18,6 +18,12 @@
       "type": "string",
       "title": "Sign-in address",
       "description": "Website whose /authorize and /device pages the plugin opens to sign in; the Tandem address when empty",
+      "default": ""
+    },
+    "TANDEM_KEY": {
+      "type": "string",
+      "title": "Organization key for claude.ai",
+      "description": "Organization key with the cloud role, used where the plugin cannot sign in: Claude Code sessions in the cloud, Cowork and chat in claude.ai; each claude.ai account counts for the member who linked it with /tandem-login. Sessions on a computer use the personal token",
       "default": ""
     },
     "CONTENT_UPLOAD": {
