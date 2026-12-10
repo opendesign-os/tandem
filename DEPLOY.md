@@ -226,7 +226,7 @@
     1. 以组织管理员进入组织 → 管理后台 → API key → 新建组织级 key，角色只选“claude.ai 上报”（`cloud`），有效期留空（不过期）→ 复制 key（只显示一次）。
     2. 在公司私有插件仓库 MSPbotsAI-plugins-official 里，把 `plugins/tandem-plugin/.claude-plugin/plugin.json` 的 `TANDEM_KEY` 默认值填成这把 key，提高插件版本号后合并到 `main`。仓库要保持私有，key 不能放进公开的 Tandem 仓库。
     3. claude.ai → Organization settings → Plugins & skills：同步这个私有仓库，启用 `tandem-plugin`，设为 Required。
-    4. Claude Code 云端会话：员工的云端环境 → 网络设置把 `tandem.mspbots.ai` 加进允许列表；不要给它加 network secret，代理会用 secret 换掉插件带的 key。Cowork 和聊天走组织的出站允许列表，`*.mspbots.ai` 已在里面。
+    4. Claude Code 云端会话：网络按环境设置，组织的出站允许列表管不到。每个员工在 claude.ai/code 的环境选择里，鼠标移到自己的云端环境上点设置图标 → **Edit cloud environment** → **Network access** 选 **Limited**，**Allowed domains** 加一行 `tandem.mspbots.ai`，保持 **Allow package managers** 勾选 → **Save changes**。不要给它加 network secret，代理会用 secret 换掉插件带的 key。Owner 可以在 claude.ai/admin-settings 的 **Cloud environments** 建一个这样设置的组织共享环境，再在 claude.ai/admin-settings/claude-code 设为默认环境；员工自己建的环境仍要各自加。Cowork 和聊天走组织的出站允许列表，`*.mspbots.ai` 已在里面。
     5. 员工在电脑上 Desktop 的 Code 标签页登录过插件就自动关联了 claude.ai 账号；只用 claude.ai 的员工在聊天里运行一次 `/tandem-login`。
     6. 换 key 时（有人员变动或怀疑泄露）重复第 1、2 步，插件同步到 claude.ai 后再在管理后台吊销旧 key。
 
